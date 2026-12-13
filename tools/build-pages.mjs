@@ -137,9 +137,9 @@ function page(a, related) {
 <meta property="og:image" content="${SITE}/${esc(a.cover)}">
 <meta property="article:section" content="${esc(a.cat)}">
 <link rel="icon" href="/favicon-20261213.ico">
-<link rel="stylesheet" href="/assets/css/style.css">
+<link rel="stylesheet" href="/assets/css/style-20261213.css">
 <script defer src="/assets/js/share.js"></script>
-<script defer src="/assets/js/votes.js"></script>
+<script defer src="/assets/js/votes-20261213.js"></script>
 <script type="application/ld+json">${JSON.stringify(ld)}</script>
 </head>
 <body>
