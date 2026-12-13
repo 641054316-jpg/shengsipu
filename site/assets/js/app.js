@@ -686,7 +686,7 @@
 
     return '' +
       '<div class="profile">' +
-        '<div class="profile__avatar"><img src="assets/icon.svg?v=20261212" alt="盛世普"></div>' +
+        '<div class="profile__avatar"><img src="assets/icon-20261213.svg" alt="盛世普·生财有道"></div>' +
         '<div>' +
           '<div class="profile__name">' + esc((SITES.site && SITES.site.name) || "盛世普") + '</div>' +
           '<div class="profile__sub">' + esc(SITES.vision || "移动端资讯与导航门户") + '</div>' +

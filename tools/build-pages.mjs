@@ -104,7 +104,7 @@ function page(a, related) {
     publisher: {
       "@type": "Organization",
       name: "盛世普",
-      logo: { "@type": "ImageObject", url: SITE + "/assets/icon-512.png" },
+      logo: { "@type": "ImageObject", url: SITE + "/assets/icon-512-20261213.png" },
     },
     mainEntityOfPage: `${SITE}/a/${a.id}.html`,
     image: `${SITE}/${a.cover}`,
@@ -127,7 +127,7 @@ function page(a, related) {
 <meta property="og:url" content="${SITE}/a/${esc(a.id)}.html">
 <meta property="og:image" content="${SITE}/${esc(a.cover)}">
 <meta property="article:section" content="${esc(a.cat)}">
-<link rel="icon" href="/favicon.ico?v=20261213">
+<link rel="icon" href="/favicon-20261213.ico">
 <link rel="stylesheet" href="/assets/css/style.css">
 <script defer src="/assets/js/share.js"></script>
 <script defer src="/assets/js/votes.js"></script>
