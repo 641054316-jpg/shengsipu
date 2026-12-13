@@ -16,9 +16,11 @@ ENV NODE_ENV=production \
     SITE_DIR=/app/site \
     DATA_DIR=/data
 
-# 计数目录需可写；容器内以非 root 运行
-RUN mkdir -p /data && chown -R node:node /data
-USER node
+# 计数目录需可写。
+# 注意：持久卷挂载后会覆盖镜像里的属主（变成 root:root），
+# 所以不能靠这里的 chown 解决。容器以 root 启动，
+# 由 api/server.mjs 在启动时接管 /data 属主后立即降权到 node(1000)。
+RUN mkdir -p /data
 
 EXPOSE 3000
 

@@ -36,6 +36,26 @@ let flushTimer = null;
 function ensureDataDir() {
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
+    // 若以 root 启动：持久卷挂载后属主是 root，需移交给运行用户后再降权，
+    // 否则非 root 进程写不进去，计数只能留在内存里、重启即丢。
+    if (typeof process.getuid === "function" && process.getuid() === 0) {
+      const uid = Number(process.env.APP_UID || 1000);
+      const gid = Number(process.env.APP_GID || 1000);
+      try {
+        fs.chownSync(DATA_DIR, uid, gid);
+        if (fs.existsSync(FILE)) fs.chownSync(FILE, uid, gid);
+        console.log(`[api] 已将 ${DATA_DIR} 属主移交给 ${uid}:${gid}`);
+      } catch (e) {
+        console.warn(`[api] 移交 ${DATA_DIR} 属主失败：${e.message}`);
+      }
+      try {
+        process.setgid(gid);
+        process.setuid(uid);
+        console.log(`[api] 已降权到 ${uid}:${gid}`);
+      } catch (e) {
+        console.warn(`[api] 降权失败，继续以 root 运行：${e.message}`);
+      }
+    }
     fs.accessSync(DATA_DIR, fs.constants.W_OK);
     return true;
   } catch (e) {
