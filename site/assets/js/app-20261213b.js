@@ -322,8 +322,10 @@
   }
 
   function iconStyle(name) {
-    var h = hueOf(name);
-    return "background:hsl(" + h + " 78% 95%);color:hsl(" + h + " 62% 42%)";
+    // 色相收进暖色区间（朱红 8° ~ 琥珀 52°），与站点主色一致；
+    // 不同站点仍靠落在区间内的不同角度区分。
+    var h = 8 + (hueOf(name) % 45);
+    return "background:hsl(" + h + " 72% 94%);color:hsl(" + h + " 58% 38%)";
   }
 
   function isFav(url) {

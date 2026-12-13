@@ -1,20 +1,26 @@
 /* 集站 Hub —— 移动优先样式，无外部依赖 */
 
 :root {
-  --bg: #f6f7f9;
-  --bg-blur: rgba(246, 247, 249, 0.84);
-  --surface: #ffffff;
-  --surface-2: #f1f3f6;
-  --text: #101828;
-  --muted: #6b7280;
-  --faint: #98a1b0;
-  --line: #e7e9ee;
-  --accent: #2b6ef5;
+  /* 朱红 + 描金：与「财神 · 生财有道」的品牌一致 */
+  --bg: #fbf7f0;
+  --bg-blur: rgba(251, 247, 240, 0.86);
+  --glow-top: #fdefd6;
+  --surface: #fffdfa;
+  --surface-2: #f7eee1;
+  --text: #2b1e17;
+  --muted: #7a6a5d;
+  --faint: #a89684;
+  --line: #ebdfcc;
+  --accent: #b8201a;
   --accent-ink: #ffffff;
-  --accent-soft: #eaf1ff;
-  --danger: #e5484d;
-  --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.05);
-  --shadow-md: 0 6px 20px rgba(16, 24, 40, 0.07);
+  --accent-soft: #fbeae3;
+  --gold: #c08a1e;
+  --gold-ink: #4a3410;
+  --gold-soft: #fbf1d8;
+  --danger: #9a3412;
+  /* 卡片默认带一道极淡的金色描边，替代原先的冷灰阴影 */
+  --shadow-sm: 0 1px 2px rgba(120, 80, 20, 0.05), 0 0 0 1px rgba(197, 150, 60, 0.14);
+  --shadow-md: 0 8px 24px rgba(120, 80, 20, 0.12), 0 0 0 1px rgba(197, 150, 60, 0.18);
   --radius-sm: 10px;
   --radius: 14px;
   --radius-lg: 18px;
@@ -23,38 +29,46 @@
 }
 
 :root[data-theme="dark"] {
-  --bg: #0e1014;
-  --bg-blur: rgba(14, 16, 20, 0.84);
-  --surface: #161a21;
-  --surface-2: #1d222b;
-  --text: #e8ebf0;
-  --muted: #9099a8;
-  --faint: #6b7484;
-  --line: #242a34;
-  --accent: #5b8dff;
-  --accent-ink: #071021;
-  --accent-soft: #18233a;
-  --danger: #ff6b6f;
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5);
-  --shadow-md: 0 8px 26px rgba(0, 0, 0, 0.45);
+  --bg: #17110d;
+  --bg-blur: rgba(23, 17, 13, 0.86);
+  --glow-top: #241812;
+  --surface: #211812;
+  --surface-2: #2c201a;
+  --text: #f3e9dd;
+  --muted: #b3a08c;
+  --faint: #7d6b5b;
+  --line: #3a2b22;
+  --accent: #e2564a;
+  --accent-ink: #1a0d0a;
+  --accent-soft: #3a1d18;
+  --gold: #e0b055;
+  --gold-ink: #1a1206;
+  --gold-soft: #33260f;
+  --danger: #ff8a7a;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(224, 176, 85, 0.16);
+  --shadow-md: 0 8px 26px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(224, 176, 85, 0.2);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]):not([data-theme="dark"]) {
-    --bg: #0e1014;
-    --bg-blur: rgba(14, 16, 20, 0.84);
-    --surface: #161a21;
-    --surface-2: #1d222b;
-    --text: #e8ebf0;
-    --muted: #9099a8;
-    --faint: #6b7484;
-    --line: #242a34;
-    --accent: #5b8dff;
-    --accent-ink: #071021;
-    --accent-soft: #18233a;
-    --danger: #ff6b6f;
-    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5);
-    --shadow-md: 0 8px 26px rgba(0, 0, 0, 0.45);
+    --bg: #17110d;
+    --bg-blur: rgba(23, 17, 13, 0.86);
+    --glow-top: #241812;
+    --surface: #211812;
+    --surface-2: #2c201a;
+    --text: #f3e9dd;
+    --muted: #b3a08c;
+    --faint: #7d6b5b;
+    --line: #3a2b22;
+    --accent: #e2564a;
+    --accent-ink: #1a0d0a;
+    --accent-soft: #3a1d18;
+    --gold: #e0b055;
+    --gold-ink: #1a1206;
+    --gold-soft: #33260f;
+    --danger: #ff8a7a;
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(224, 176, 85, 0.16);
+    --shadow-md: 0 8px 26px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(224, 176, 85, 0.2);
   }
 }
 
@@ -71,6 +85,8 @@ html {
 body {
   margin: 0;
   background: var(--bg);
+  background-image: radial-gradient(120% 46% at 50% 0%, var(--glow-top) 0%, transparent 62%);
+  background-repeat: no-repeat;
   color: var(--text);
   font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
     "Microsoft YaHei", system-ui, "Segoe UI", Roboto, sans-serif;
@@ -137,13 +153,14 @@ button {
   width: 26px;
   height: 26px;
   border-radius: 9px;
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: linear-gradient(145deg, #d8342a, #a3160f);
+  color: #ffe6a8;
   font-size: 14px;
   font-weight: 700;
   display: grid;
   place-items: center;
   flex: 0 0 auto;
+  box-shadow: inset 0 0 0 1px rgba(255, 214, 140, 0.4);
 }
 
 .brand__mark img {
@@ -163,7 +180,7 @@ button {
 
 .brand__text em {
   font-style: normal;
-  color: var(--muted);
+  color: var(--gold);
   font-weight: 600;
   font-size: 14px;
 }
@@ -210,7 +227,8 @@ button {
 }
 
 .search:focus-within {
-  border-color: var(--accent);
+  border-color: rgba(192, 138, 30, 0.55);
+  box-shadow: 0 0 0 3px rgba(192, 138, 30, 0.12);
 }
 
 .search__icon {
@@ -282,10 +300,11 @@ button {
 }
 
 .chip.is-active {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: linear-gradient(135deg, #c8271e, #a3160f);
+  border-color: #a3160f;
   color: var(--accent-ink);
   font-weight: 600;
+  box-shadow: 0 2px 8px rgba(163, 22, 15, 0.24);
 }
 
 /* 页面内的标签集合（换行排布，不同于顶栏可横滑的 .chips） */
@@ -365,7 +384,8 @@ button {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--accent);
+  background: linear-gradient(135deg, var(--gold), #e0b055);
+  box-shadow: 0 0 0 3px rgba(192, 138, 30, 0.14);
   flex: 0 0 auto;
 }
 
@@ -408,12 +428,13 @@ button {
 .vision {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(135deg, var(--accent) 0%, #1f4fd0 100%);
+  background: linear-gradient(135deg, #c8271e 0%, #a3160f 62%, #8d120c 100%);
   color: #fff;
   border-radius: var(--radius-lg);
   padding: 16px 17px 17px;
   margin: 8px 0 4px;
-  box-shadow: var(--shadow-md);
+  box-shadow: 0 10px 28px rgba(150, 30, 20, 0.28), inset 0 1px 0 rgba(255, 226, 168, 0.34);
+  border: 1px solid rgba(255, 214, 140, 0.34);
 }
 
 .vision::after {
@@ -509,8 +530,8 @@ button {
   display: inline-block;
   font-size: 11.5px;
   font-weight: 600;
-  color: var(--cat-color, var(--accent));
-  background: var(--surface-2);
+  color: var(--gold-ink);
+  background: var(--gold-soft);
   border-radius: 6px;
   padding: 2px 8px;
   margin-bottom: 7px;
@@ -660,8 +681,9 @@ button {
   display: flex;
   gap: 8px;
   align-items: flex-start;
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: var(--gold-soft);
+  color: var(--gold-ink);
+  border: 1px solid rgba(192, 138, 30, 0.22);
   border-radius: var(--radius);
   padding: 10px 12px;
   font-size: 12.5px;
@@ -696,8 +718,8 @@ button {
 }
 
 .news__cat {
-  color: var(--accent);
-  background: var(--accent-soft);
+  color: var(--gold-ink);
+  background: var(--gold-soft);
   border-radius: 6px;
   padding: 1px 6px;
   font-weight: 600;
@@ -761,15 +783,16 @@ button {
 }
 
 .art__badge--new {
-  background: rgba(43, 110, 245, 0.9);
+  background: linear-gradient(135deg, #c8271e, #a3160f);
 }
 
 .art__badge--hot {
-  background: rgba(229, 72, 77, 0.92);
+  background: linear-gradient(135deg, #d9a02b, #b8811a);
+  color: #3a2606;
 }
 
 .art__badge--pick {
-  background: rgba(18, 165, 148, 0.92);
+  background: linear-gradient(135deg, #8d120c, #c8271e);
 }
 
 .art__cover img,
@@ -829,6 +852,7 @@ button {
   font-size: 10.5px;
   color: var(--muted);
   background: var(--surface-2);
+  border: 1px solid rgba(192, 138, 30, 0.14);
   border-radius: 6px;
   padding: 2px 7px;
 }
@@ -852,7 +876,7 @@ button {
   border-radius: var(--radius);
   box-shadow: var(--shadow-sm);
   padding: 10px;
-  border-left: 3px solid var(--accent);
+  border-left: 3px solid var(--gold);
 }
 
 .pick__cover {
@@ -1034,7 +1058,7 @@ button {
   width: 4px;
   height: 13px;
   border-radius: 2px;
-  background: var(--accent);
+  background: linear-gradient(180deg, var(--gold), #a87a15);
   margin-right: 8px;
   vertical-align: -1px;
 }
@@ -1073,8 +1097,8 @@ button {
 }
 
 .abody blockquote {
-  border-left: 3px solid var(--accent);
-  background: var(--surface-2);
+  border-left: 3px solid var(--gold);
+  background: var(--gold-soft);
   border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
   padding: 10px 12px;
   font-size: 13px;
@@ -1101,8 +1125,8 @@ button {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--accent);
-  opacity: 0.75;
+  background: var(--gold);
+  opacity: 0.85;
 }
 
 .steps {
@@ -1122,8 +1146,8 @@ button {
   width: 21px;
   height: 21px;
   border-radius: 50%;
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: linear-gradient(145deg, var(--gold), #a87a15);
+  color: #fff8e6;
   font-size: 12px;
   font-weight: 700;
   display: grid;
@@ -1196,8 +1220,9 @@ button {
 }
 
 .atip {
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: var(--gold-soft);
+  color: var(--gold-ink);
+  border: 1px solid rgba(192, 138, 30, 0.24);
   border-radius: var(--radius-sm);
   padding: 10px 12px;
   font-size: 12.8px;
@@ -1216,8 +1241,8 @@ button {
 }
 
 .aquote {
-  border-left: 3px solid var(--accent);
-  background: var(--surface-2);
+  border-left: 3px solid var(--gold);
+  background: var(--gold-soft);
   border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
   padding: 10px 12px;
   font-size: 13px;

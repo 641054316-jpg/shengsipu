@@ -23,7 +23,7 @@ window.SITES_DATA = {
       name: "赚小钱",
       tagline: "副业 · 零散收入",
       desc: "用已有能力换现金流：接单、出闲置、内容变现。目标是先跑通一次完整收入闭环。",
-      color: "#e0871e",
+      color: "#c9701a",
       sites: [
         { name: "闲鱼", url: "https://www.goofish.com", desc: "出闲置、接小单、做代拍", hot: true },
         { name: "猪八戒网", url: "https://www.zbj.com", desc: "设计开发写作外包接单", hot: true },
@@ -48,7 +48,7 @@ window.SITES_DATA = {
       name: "省小钱",
       tagline: "返利 · 比价 · 优惠",
       desc: "同样的东西少付钱：购物返利、外卖红包、酒店比价。省下来的每一笔都是净收入。",
-      color: "#12a594",
+      color: "#b8860b",
       sites: [
         { name: "什么值得买", url: "https://www.smzdm.com", desc: "好价爆料与优惠信息", hot: true },
         { name: "慢慢买", url: "https://www.manmanbuy.com", desc: "查历史价格，识别假促销", hot: true },
@@ -73,7 +73,7 @@ window.SITES_DATA = {
       name: "赚大钱",
       tagline: "长期理财 · 自我增值",
       desc: "把时间和钱放到会复利的地方：指数定投、资产配置、能立刻用上的技能。",
-      color: "#2b6ef5",
+      color: "#a3160f",
       sites: [
         { name: "天天基金", url: "https://fund.eastmoney.com", desc: "基金净值、筛选与定投", hot: true },
         { name: "雪球", url: "https://xueqiu.com", desc: "投资交流与组合跟踪", hot: true },
@@ -98,7 +98,7 @@ window.SITES_DATA = {
       name: "省大钱",
       tagline: "保险 · 风险兜底",
       desc: "一次大病或意外能吃掉多年积蓄。花小钱把大风险转移出去，是性价比最高的省钱。",
-      color: "#8b5cf6",
+      color: "#8a5a2b",
       sites: [
         { name: "深蓝保", url: "https://www.shenlanbao.com", desc: "保险测评与投保避坑指南", hot: true },
         { name: "国家医保服务平台", url: "https://fuwu.nhsa.gov.cn", desc: "医保查询与异地就医备案", hot: true },
