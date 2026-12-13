@@ -1,0 +1,365 @@
+/**
+ * 盛世普 · 站点服务（静态文件 + 互动统计 API）
+ * ------------------------------------------------------------------
+ * 单进程、零第三方依赖。一个容器同时做两件事：
+ *   1. 提供 /site 下的静态文件（gzip + 缓存头，等价原来 nginx 的行为）
+ *   2. 提供 /api/view、/api/vote、/api/stats 统计接口
+ *
+ * 环境变量：
+ *   PORT       监听端口（默认 3000）
+ *   SITE_DIR   静态文件目录（默认 /app/site）
+ *   DATA_DIR   计数文件目录（默认 /data，需挂持久卷）
+ * ------------------------------------------------------------------
+ */
+import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+import zlib from "node:zlib";
+import crypto from "node:crypto";
+
+const PORT = Number(process.env.PORT || 3000);
+const SITE_DIR = process.env.SITE_DIR || "/app/site";
+const DATA_DIR = process.env.DATA_DIR || "/data";
+const FILE = path.join(DATA_DIR, "counters.json");
+
+const MAX_UID_PER_ARTICLE = 20000;
+const BODY_LIMIT = 4 * 1024;
+const RATE_LIMIT = 60;
+const GZIP_MIN = 1024;
+
+/* ---------------- 计数状态 ---------------- */
+
+let state = { updatedAt: "", items: {} };
+let dirty = false;
+let flushTimer = null;
+
+function ensureDataDir() {
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.accessSync(DATA_DIR, fs.constants.W_OK);
+    return true;
+  } catch (e) {
+    console.warn(`[api] ${DATA_DIR} 不可写（${e.message}），计数将不会持久化`);
+    return false;
+  }
+}
+const persistable = ensureDataDir();
+
+function loadState() {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(FILE, "utf8"));
+    if (parsed && typeof parsed === "object" && parsed.items) state = parsed;
+    console.log(`[api] 已载入 ${Object.keys(state.items).length} 条计数`);
+  } catch (e) {
+    if (e.code !== "ENOENT") console.warn("[api] 读取计数失败：", e.message);
+  }
+}
+
+function writeState() {
+  if (!persistable) return;
+  const tmp = FILE + ".tmp";
+  try {
+    fs.writeFileSync(tmp, JSON.stringify(state), "utf8");
+    fs.renameSync(tmp, FILE); // 原子替换
+  } catch (e) {
+    console.error("[api] 写计数失败：", e.message);
+  }
+}
+
+function scheduleFlush() {
+  dirty = true;
+  if (flushTimer) return;
+  flushTimer = setTimeout(() => {
+    flushTimer = null;
+    if (!dirty) return;
+    dirty = false;
+    writeState();
+  }, 1500);
+}
+
+function flushNow() {
+  if (!dirty) return;
+  dirty = false;
+  writeState();
+}
+
+function bucket(id) {
+  if (!state.items[id]) state.items[id] = { v: 0, l: 0, d: 0, lu: {}, du: {} };
+  const b = state.items[id];
+  if (!b.lu) b.lu = {};
+  if (!b.du) b.du = {};
+  return b;
+}
+
+/* ---------------- 限流 ---------------- */
+
+const hits = new Map();
+function limited(ip) {
+  const now = Date.now();
+  let h = hits.get(ip);
+  if (!h || now > h.resetAt) {
+    h = { count: 0, resetAt: now + 60000 };
+    hits.set(ip, h);
+  }
+  h.count++;
+  return h.count > RATE_LIMIT;
+}
+
+/* ---------------- 工具 ---------------- */
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on("data", (c) => {
+      size += c.length;
+      if (size > BODY_LIMIT) {
+        reject(new Error("payload too large"));
+        req.destroy();
+        return;
+      }
+      chunks.push(c);
+    });
+    req.on("end", () => {
+      const raw = Buffer.concat(chunks).toString("utf8");
+      if (!raw) return resolve({});
+      try {
+        resolve(JSON.parse(raw));
+      } catch {
+        reject(new Error("invalid json"));
+      }
+    });
+    req.on("error", reject);
+  });
+}
+
+function parseCookies(req) {
+  const out = {};
+  (req.headers.cookie || "").split(";").forEach((p) => {
+    const i = p.indexOf("=");
+    if (i < 0) return;
+    out[p.slice(0, i).trim()] = decodeURIComponent(p.slice(i + 1).trim());
+  });
+  return out;
+}
+
+const clientIp = (req) => {
+  const xf = req.headers["x-forwarded-for"];
+  if (typeof xf === "string" && xf) return xf.split(",")[0].trim();
+  return req.socket.remoteAddress || "unknown";
+};
+
+const validId = (id) => typeof id === "string" && /^[a-z0-9][a-z0-9-]{0,63}$/.test(id);
+
+function sendJson(res, code, data, headers = {}) {
+  const body = JSON.stringify(data);
+  res.writeHead(code, {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": "no-store",
+    ...headers,
+  });
+  res.end(body);
+}
+
+/* ---------------- 静态文件 ---------------- */
+
+const MIME = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "application/javascript; charset=utf-8",
+  ".mjs": "application/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".webmanifest": "application/manifest+json; charset=utf-8",
+  ".xml": "application/xml; charset=utf-8",
+  ".txt": "text/plain; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+  ".ico": "image/x-icon",
+  ".mp4": "video/mp4",
+  ".webm": "video/webm",
+};
+
+const COMPRESSIBLE = new Set([".html", ".js", ".mjs", ".css", ".json", ".xml", ".txt", ".svg", ".webmanifest"]);
+
+function resolveFile(urlPath) {
+  // 去掉查询串，阻止路径穿越
+  let rel = decodeURIComponent(urlPath.split("?")[0]);
+  if (rel === "/" || rel === "") rel = "/index.html";
+  const full = path.normalize(path.join(SITE_DIR, rel));
+  if (!full.startsWith(SITE_DIR)) return null;
+  try {
+    const st = fs.statSync(full);
+    if (st.isDirectory()) {
+      const idx = path.join(full, "index.html");
+      return fs.existsSync(idx) ? idx : null;
+    }
+    return full;
+  } catch {
+    return null;
+  }
+}
+
+function cacheHeader(ext, rel) {
+  // HTML 与数据文件不缓存，静态资源短缓存（未做内容 hash，无法长缓存）
+  if (ext === ".html" || rel.startsWith("/data/")) return "no-cache";
+  return "public, max-age=3600";
+}
+
+function serveStatic(req, res, urlPath) {
+  // 无扩展名的路径回退到 index.html（hash 路由不需要，但保证首页可访问）
+  let file = resolveFile(urlPath);
+  if (!file && !path.extname(urlPath)) file = path.join(SITE_DIR, "index.html");
+  if (!file) {
+    res.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
+    return res.end("404 Not Found");
+  }
+
+  const ext = path.extname(file).toLowerCase();
+  const type = MIME[ext] || "application/octet-stream";
+  const rel = file.slice(SITE_DIR.length);
+  const headers = {
+    "content-type": type,
+    "cache-control": cacheHeader(ext, rel),
+    "x-content-type-options": "nosniff",
+    "referrer-policy": "strict-origin-when-cross-origin",
+  };
+
+  let body;
+  try {
+    body = fs.readFileSync(file);
+  } catch {
+    res.writeHead(500);
+    return res.end("500");
+  }
+
+  const accepts = String(req.headers["accept-encoding"] || "");
+  if (COMPRESSIBLE.has(ext) && body.length >= GZIP_MIN && /\bgzip\b/.test(accepts)) {
+    body = zlib.gzipSync(body, { level: 6 });
+    headers["content-encoding"] = "gzip";
+    headers.vary = "Accept-Encoding";
+  }
+  headers["content-length"] = body.length;
+  res.writeHead(200, headers);
+  if (req.method === "HEAD") return res.end();
+  res.end(body);
+}
+
+/* ---------------- API ---------------- */
+
+async function handleApi(req, res, url) {
+  const p = url.pathname.replace(/\/+$/, "");
+
+  if (p === "/api/health") return sendJson(res, 200, { ok: true });
+
+  if (p === "/api/stats" && req.method === "GET") {
+    const ids = (url.searchParams.get("ids") || "").split(",").filter(validId);
+    const items = {};
+    const src = ids.length ? ids : Object.keys(state.items);
+    src.forEach((id) => {
+      const b = state.items[id];
+      items[id] = b ? { v: b.v, l: b.l, d: b.d } : { v: 0, l: 0, d: 0 };
+    });
+    return sendJson(res, 200, { updatedAt: state.updatedAt, items });
+  }
+
+  if (req.method !== "POST") return sendJson(res, 405, { error: "method not allowed" });
+
+  if (limited(clientIp(req))) return sendJson(res, 429, { error: "too many requests" });
+
+  const cookies = parseCookies(req);
+  let uid = cookies.sp_uid;
+  const extra = {};
+  if (!uid || !/^[a-f0-9]{16}$/.test(String(uid))) {
+    uid = crypto.randomBytes(8).toString("hex");
+    extra["set-cookie"] = `sp_uid=${uid}; Path=/; Max-Age=63072000; SameSite=Lax`;
+  }
+
+  let body;
+  try {
+    body = await readBody(req);
+  } catch (e) {
+    return sendJson(res, 400, { error: e.message });
+  }
+
+  if (p === "/api/view") {
+    if (!validId(body.id)) return sendJson(res, 400, { error: "invalid id" });
+    const b = bucket(body.id);
+    b.v++;
+    state.updatedAt = new Date().toISOString();
+    scheduleFlush();
+    return sendJson(res, 200, { id: body.id, v: b.v, l: b.l, d: b.d }, extra);
+  }
+
+  if (p === "/api/vote") {
+    if (!validId(body.id)) return sendJson(res, 400, { error: "invalid id" });
+    const dir = Number(body.dir);
+    if (![1, -1, 0].includes(dir)) return sendJson(res, 400, { error: "invalid dir" });
+
+    const b = bucket(body.id);
+    // 先撤销该用户的既有投票，再按 dir 落新票
+    if (b.lu[uid]) {
+      delete b.lu[uid];
+      b.l = Math.max(0, b.l - 1);
+    }
+    if (b.du[uid]) {
+      delete b.du[uid];
+      b.d = Math.max(0, b.d - 1);
+    }
+
+    let mine = 0;
+    if (dir === 1 && Object.keys(b.lu).length < MAX_UID_PER_ARTICLE) {
+      b.lu[uid] = 1;
+      b.l++;
+      mine = 1;
+    } else if (dir === -1 && Object.keys(b.du).length < MAX_UID_PER_ARTICLE) {
+      b.du[uid] = 1;
+      b.d++;
+      mine = -1;
+    }
+
+    state.updatedAt = new Date().toISOString();
+    scheduleFlush();
+    return sendJson(res, 200, { id: body.id, v: b.v, l: b.l, d: b.d, mine }, extra);
+  }
+
+  return sendJson(res, 404, { error: "not found" });
+}
+
+/* ---------------- 启动 ---------------- */
+
+loadState();
+
+const server = http.createServer((req, res) => {
+  const url = new URL(req.url, "http://localhost");
+
+  if (url.pathname.startsWith("/api/")) {
+    handleApi(req, res, url).catch((e) => {
+      console.error("[api] 出错：", e);
+      if (!res.headersSent) sendJson(res, 500, { error: "internal error" });
+    });
+    return;
+  }
+
+  if (req.method !== "GET" && req.method !== "HEAD") {
+    res.writeHead(405);
+    return res.end();
+  }
+  serveStatic(req, res, url.pathname);
+});
+
+server.listen(PORT, () => {
+  console.log(`[app] 监听 :${PORT}`);
+  console.log(`[app] 静态目录 ${SITE_DIR}`);
+  console.log(`[app] 计数文件 ${FILE}${persistable ? "" : "（不可写，仅内存）"}`);
+});
+
+const shutdown = () => {
+  flushNow();
+  server.close(() => process.exit(0));
+  setTimeout(() => process.exit(0), 2000);
+};
+process.on("SIGTERM", shutdown);
+process.on("SIGINT", shutdown);

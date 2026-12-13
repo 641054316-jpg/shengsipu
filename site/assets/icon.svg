@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" width="192" height="192" role="img" aria-label="盛世普·生财有道">
+  <title>盛世普 · 生财有道</title>
+
+  <!-- 红底圆角 -->
+  <rect width="192" height="192" rx="44" fill="#C8231B"/>
+
+  <!-- 官帽 · 两侧帽翅 -->
+  <path d="M64 66 C44 62 25 62 19 70 C12 79 27 89 49 85 L64 80 Z" fill="#141414"/>
+  <path d="M128 66 C148 62 167 62 173 70 C180 79 165 89 143 85 L128 80 Z" fill="#141414"/>
+
+  <!-- 官帽 · 帽体 -->
+  <path d="M58 78 C58 48 74 30 96 30 C118 30 134 48 134 78 Z" fill="#141414"/>
+  <path d="M54 74 h84 a5 5 0 0 1 0 10 h-84 a5 5 0 0 1 0 -10 Z" fill="#141414"/>
+
+  <!-- 帽顶金珠 + 两侧金饰 -->
+  <circle cx="96" cy="28" r="7.5" fill="#F5C542"/>
+  <circle cx="62" cy="70" r="7" fill="#F5C542"/>
+  <circle cx="130" cy="70" r="7" fill="#F5C542"/>
+
+  <!-- 脸 -->
+  <ellipse cx="96" cy="124" rx="41" ry="33" fill="#F8D9B4"/>
+
+  <!-- 笑眼 -->
+  <path d="M72 114 q8 9 16 0" fill="none" stroke="#2B1712" stroke-width="5" stroke-linecap="round"/>
+  <path d="M104 114 q8 9 16 0" fill="none" stroke="#2B1712" stroke-width="5" stroke-linecap="round"/>
+
+  <!-- 笑口 -->
+  <path d="M84 132 q12 14 24 0 q-12 6 -24 0 z" fill="#A8231B"/>
+
+  <!-- 八字胡 -->
+  <path d="M84 143 q12 8 24 0" fill="none" stroke="#2B1712" stroke-width="3.5" stroke-linecap="round"/>
+
+  <!-- 金元宝 -->
+  <path d="M62 150 C74 144 118 144 130 150 C130 166 116 176 96 176 C76 176 62 166 62 150 Z" fill="#F5C542"/>
+
+  <!-- 元宝上的「财」 -->
+  <text x="96" y="171" text-anchor="middle" font-size="25" font-weight="700"
+        fill="#C8231B" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Heiti SC, sans-serif">财</text>
+</svg>

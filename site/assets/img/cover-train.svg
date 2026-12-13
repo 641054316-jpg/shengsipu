@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 750 420" width="750" height="420" role="img" aria-label="train">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5b8dff"/>
+      <stop offset="1" stop-color="#3559d6"/>
+    </linearGradient>
+  </defs>
+  <rect width="750" height="420" fill="url(#bg)"/>
+  <circle cx="620" cy="70" r="110" fill="#fff" opacity=".08"/>
+  <circle cx="90" cy="360" r="80" fill="#fff" opacity=".07"/>
+  <circle cx="375" cy="212" r="170" fill="#fff" opacity=".12"/>
+  <g transform="translate(375 212) scale(1.02) translate(-375 -212)">
+  <rect x="240" y="140" width="250" height="130" rx="34" fill="#fff"/>
+  <rect x="270" y="168" width="70" height="46" rx="10" fill="#5b8dff" opacity=".85"/>
+  <rect x="360" y="168" width="70" height="46" rx="10" fill="#5b8dff" opacity=".45"/>
+  <circle cx="300" cy="286" r="18" fill="#fff"/>
+  <circle cx="430" cy="286" r="18" fill="#fff"/>
+  <path d="M210 330h330" stroke="#fff" stroke-width="12" stroke-linecap="round" opacity=".7"/>
+  <path d="M250 330l-20 24M330 330l-20 24M410 330l-20 24M490 330l-20 24" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".45"/>
+  </g>
+</svg>

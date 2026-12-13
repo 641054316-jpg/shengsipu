@@ -1,0 +1,23 @@
+# 依赖与构建产物
+node_modules/
+.sealos/dist/
+
+# 运行期数据（投票计数，属于部署环境，不入库）
+# 注意：必须用前导斜杠只匹配仓库根目录，
+# 否则会误伤 site/data/ —— 那里是全部文章与资讯数据，必须入库。
+/data/
+
+# 凭据：绝不能入库
+s3.env
+.env
+!.env.example
+
+# 系统与编辑器
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/
+
+# 日志
+*.log

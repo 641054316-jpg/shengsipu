@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 750 420" width="750" height="420" role="img" aria-label="data">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6366f1"/>
+      <stop offset="1" stop-color="#4f46e5"/>
+    </linearGradient>
+  </defs>
+  <rect width="750" height="420" fill="url(#bg)"/>
+  <circle cx="620" cy="70" r="110" fill="#fff" opacity=".08"/>
+  <circle cx="90" cy="360" r="80" fill="#fff" opacity=".07"/>
+  <circle cx="375" cy="212" r="170" fill="#fff" opacity=".12"/>
+  <g transform="translate(375 212) scale(1.02) translate(-375 -212)">
+  <rect x="250" y="150" width="120" height="90" rx="14" fill="#fff"/>
+  <rect x="390" y="150" width="120" height="90" rx="14" fill="#fff" opacity=".75"/>
+  <rect x="320" y="260" width="120" height="90" rx="14" fill="#fff" opacity=".55"/>
+  <path d="M370 195h50M370 220h34" stroke="#6366f1" stroke-width="10" stroke-linecap="round" opacity=".8"/>
+  <path d="M500 130l56 56" stroke="#fff" stroke-width="16" stroke-linecap="round"/>
+  <circle cx="556" cy="196" r="14" fill="#fff" opacity=".85"/>
+  <path d="M236 356h60" stroke="#fff" stroke-width="10" stroke-linecap="round" opacity=".5"/>
+  </g>
+</svg>

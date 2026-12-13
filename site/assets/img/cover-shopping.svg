@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 750 420" width="750" height="420" role="img" aria-label="shopping">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e0871e"/>
+      <stop offset="1" stop-color="#c46a0a"/>
+    </linearGradient>
+  </defs>
+  <rect width="750" height="420" fill="url(#bg)"/>
+  <circle cx="620" cy="70" r="110" fill="#fff" opacity=".08"/>
+  <circle cx="90" cy="360" r="80" fill="#fff" opacity=".07"/>
+  <circle cx="375" cy="212" r="170" fill="#fff" opacity=".12"/>
+  <g transform="translate(375 212) scale(1.02) translate(-375 -212)">
+  <path d="M250 160h180l22 190a24 24 0 0 1-24 26H252a24 24 0 0 1-24-26z" fill="#fff"/>
+  <path d="M295 160a45 45 0 0 1 90 0" fill="none" stroke="#e0871e" stroke-width="12" stroke-linecap="round"/>
+  <circle cx="340" cy="252" r="34" fill="#e0871e" opacity=".18"/>
+  <g transform="rotate(24 520 250)">
+    <rect x="480" y="212" width="86" height="76" rx="12" fill="#fff" opacity=".92"/>
+    <circle cx="548" cy="230" r="7" fill="#e0871e"/>
+  </g>
+  <circle cx="212" cy="120" r="10" fill="#fff" opacity=".5"/>
+  </g>
+</svg>
