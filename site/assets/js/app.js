@@ -840,11 +840,7 @@
           ' data-share-title="' + esc(a.title) + '"' +
           ' data-share-desc="' + esc(a.excerpt) + '">' +
           '<span class="share__label">分享</span>' +
-          '<button type="button" class="share__btn s-wx" data-share="native">微信</button>' +
-          '<button type="button" class="share__btn s-xhs" data-share="xhs">小红书</button>' +
-          '<button type="button" class="share__btn s-wb" data-share="weibo">微博</button>' +
-          '<button type="button" class="share__btn s-qq" data-share="qzone">QQ空间</button>' +
-          '<button type="button" class="share__btn s-cp" data-share="copy">复制链接</button>' +
+          (typeof window.shareButtonsHTML === "function" ? window.shareButtonsHTML() : "") +
         '</div>' +
       '</section>';
   }

@@ -33,6 +33,15 @@ function load(files) {
 const artFiles = fs.readdirSync(DATA).filter((f) => /^articles.*\.js$/.test(f));
 const win = load(artFiles.concat(["series.js", "sites.js"]));
 
+// 载入分享图标组件（与前端同一份），静态页复用同一套图标
+const shareIconsPath = path.join(SITE_DIR, "assets", "js", "share-icons.js");
+if (fs.existsSync(shareIconsPath)) {
+  const ctx = vm.createContext({ window: win });
+  vm.runInContext(fs.readFileSync(shareIconsPath, "utf8"), ctx, { filename: shareIconsPath });
+}
+const shareButtons = () =>
+  typeof win.shareButtonsHTML === "function" ? win.shareButtonsHTML() : "";
+
 const articles = [];
 const seen = {};
 for (const k of Object.keys(win)) {
@@ -162,7 +171,7 @@ function page(a, related) {
       a.id
     )}.html" data-share-title="${esc(a.title)}" data-share-desc="${esc(
       a.excerpt
-    )}"><span class="share__label">分享</span><button type="button" class="share__btn s-wx" data-share="native">微信</button><button type="button" class="share__btn s-xhs" data-share="xhs">小红书</button><button type="button" class="share__btn s-wb" data-share="weibo">微博</button><button type="button" class="share__btn s-qq" data-share="qzone">QQ空间</button><button type="button" class="share__btn s-cp" data-share="copy">复制链接</button></div></section>
+    )}"><span class="share__label">分享</span>${shareButtons()}</div></section>
     ${
       links
         ? `<section class="section"><div class="section__head"><h2 class="section__title"><span class="dot"></span>官方入口</h2></div><div class="alinks">${links}</div></section>`
