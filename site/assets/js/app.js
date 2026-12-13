@@ -7,6 +7,8 @@
 
   var SITES = window.SITES_DATA || { categories: [] };
   var SERIES = window.SERIES_DATA || { catalog: [] };
+  // 推荐位：先用静态文件兜底，随后异步从后台接口覆盖（后台改动能生效）
+  var PICKS = ((window.EDITOR_PICKS || {}).entries || []).slice();
 
   // 自动收集所有增量数据文件（window.ARTICLES_* / window.NEWS_*）。
   // 以后只需在 index.html 里多加一个 <script>，不必改这里。
@@ -36,11 +38,17 @@
     };
   })();
 
-  // 文章日期有两种写法："12-13"（MM-DD）和 "2026-12-13"，统一成正序可比较的键
+  // 文章日期有两种写法："12-13"（MM-DD）和 "2026-12-13"，统一成可比较的键。
+  // MM-DD 不带年份：按「当年」补全，若补全后落在未来则退一年，
+  // 这样跨年后新文章仍能正确判定为「新发布」，不会因硬编码年份失效。
   function articleDateKey(a) {
     var d = String(a.date || "");
-    if (/^\d{2}-\d{2}$/.test(d)) return "2026-" + d;
-    return d;
+    if (!/^\d{2}-\d{2}$/.test(d)) return d;
+    var now = new Date();
+    var y = now.getFullYear();
+    var candidate = y + "-" + d;
+    if (Date.parse(candidate) > now.getTime()) candidate = (y - 1) + "-" + d;
+    return candidate;
   }
 
   // 未写 series 字段的省小钱文章归入 cashback 系列
@@ -63,6 +71,51 @@
       if (d !== 0) return d;
       return articleDateKey(y).localeCompare(articleDateKey(x));
     });
+  }
+
+  /* ---------- 相对热度标签（全部基于真实数据） ---------- */
+
+  // 新发布：3 天内
+  function isNewArticle(a) {
+    var t = Date.parse(articleDateKey(a));
+    if (isNaN(t)) return false;
+    return (Date.now() - t) / 86400000 <= 3;
+  }
+
+  // 热门：在有真实浏览数据的文章里取前 20%。
+  // 样本太少（<3 篇有数据）时不打标，避免「只有 1 篇也算热门」。
+  // 结果按「有多少篇有数据 + 这些数据的总浏览量」缓存：
+  // 计数一到达就会失效重算，但同一次渲染里不会每张卡都重算一遍（否则 O(n²)）。
+  var hotCache = { key: null, set: {} };
+  function hotIdSet() {
+    var st = window.SP_STATS || {};
+    var arr = [];
+    var sum = 0;
+    ARTICLES.articles.forEach(function (a) {
+      var s = st[a.id];
+      if (s && Number(s.v) > 0) {
+        arr.push({ id: a.id, v: Number(s.v) });
+        sum += Number(s.v);
+      }
+    });
+    var key = arr.length + ":" + sum;
+    if (hotCache.key === key) return hotCache.set;
+
+    if (arr.length < 3) return {};
+    arr.sort(function (x, y) { return y.v - x.v; });
+    var cut = Math.max(1, Math.ceil(arr.length * 0.2));
+    var set = {};
+    arr.slice(0, cut).forEach(function (o) { set[o.id] = 1; });
+    hotCache = { key: key, set: set };
+    return set;
+  }
+
+  // 编辑推荐：来自 data/featured.js 的人工挑选
+  function pickById(id) {
+    for (var i = 0; i < PICKS.length; i++) {
+      if (PICKS[i].id === id) return PICKS[i];
+    }
+    return null;
   }
   var KEY_THEME = "jzhub.theme";
   var KEY_FAV = "jzhub.fav";
@@ -388,9 +441,14 @@
 
   function articleCard(a) {
     var ser = seriesOf(a);
+    // 相对热度标签：全部基于真实数据（新发布看日期，热门看真实浏览量排名）
+    var badge = "";
+    if (pickById(a.id)) badge = '<span class="art__badge art__badge--pick">推荐</span>';
+    else if (hotIdSet()[a.id]) badge = '<span class="art__badge art__badge--hot">热门</span>';
+    else if (isNewArticle(a)) badge = '<span class="art__badge art__badge--new">新发布</span>';
     return '' +
       '<a class="art" href="#/article/' + esc(a.id) + '">' +
-        '<div class="art__cover"><img src="' + esc(a.cover) + '" alt="" loading="lazy"></div>' +
+        '<div class="art__cover"><img src="' + esc(a.cover) + '" alt="" loading="lazy">' + badge + '</div>' +
         '<div class="art__body">' +
           '<div class="art__meta">' +
             '<span class="news__cat">' + esc(a.cat) + '</span>' +
@@ -477,6 +535,31 @@
       sectionHead("四大分类") +
       catCards() +
     '</section>';
+
+    // 编辑推荐：人工挑选，附一句推荐理由（非算法、非虚增数据）
+    var picks = PICKS.map(function (p) {
+      var a = articleById(p.id);
+      return a ? { article: a, note: p.note || "" } : null;
+    }).filter(Boolean);
+
+    if (picks.length) {
+      html += '<section class="section">' +
+        sectionHead("编辑推荐") +
+        '<div class="pick-list">' + picks.map(function (o) {
+          return '<a class="pick" href="#/article/' + esc(o.article.id) + '">' +
+            '<div class="pick__cover"><img src="' + esc(o.article.cover) + '" alt="" loading="lazy"></div>' +
+            '<div class="pick__body">' +
+              '<div class="pick__meta">' +
+                '<span class="news__cat">' + esc(o.article.cat) + '</span>' +
+                '<span>' + esc(o.article.date) + '</span>' +
+              '</div>' +
+              '<h3 class="pick__title">' + esc(o.article.title) + '</h3>' +
+              (o.note ? '<p class="pick__note">' + esc(o.note) + '</p>' : "") +
+            '</div>' +
+          '</a>';
+        }).join("") + '</div>' +
+      '</section>';
+    }
 
     if (featured.length) {
       html += '<section class="section">' +
@@ -585,11 +668,40 @@
         '</section>';
       }
 
+      // 攻略：按系列分组，每系列最多 8 篇；超出时标题右侧进系列页看全部
       if (arts.length) {
-        html += '<section class="section">' +
-          sectionHead('攻略 · ' + arts.length, "#/articles/" + cat.id, "全部") +
-          '<div class="art-list">' + arts.slice(0, 6).map(articleCard).join("") + '</div>' +
-        '</section>';
+        var bySeries = {};
+        var loose = [];
+        arts.forEach(function (a) {
+          var ser = seriesOf(a);
+          if (ser) (bySeries[ser.id] = bySeries[ser.id] || []).push(a);
+          else loose.push(a);
+        });
+
+        SERIES.catalog.forEach(function (s) {
+          var list = bySeries[s.id];
+          if (!list || !list.length) return;
+          var overflow = list.length > 8;
+          html += '<section class="section">' +
+            sectionHead(
+              s.name + ' · ' + list.length,
+              overflow ? "#/series/" + s.id : null,
+              overflow ? "全部 " + list.length + " 篇" : "",
+              s.color
+            ) +
+            '<div class="art-list">' + list.slice(0, 8).map(articleCard).join("") + '</div>' +
+            (overflow
+              ? '<a class="more-toggle" href="#/series/' + s.id + '">查看全部 ' + list.length + ' 篇 ›</a>'
+              : "") +
+          '</section>';
+        });
+
+        if (loose.length) {
+          html += '<section class="section">' +
+            sectionHead('其他攻略 · ' + loose.length) +
+            '<div class="art-list">' + loose.slice(0, 8).map(articleCard).join("") + '</div>' +
+          '</section>';
+        }
       }
 
       if (catNews.length) {
@@ -764,6 +876,7 @@
     if (!s) return renderArticles();
     var list = articlesInSeries(s.id);
     return '' +
+      '<a class="artpage__back" href="#/articles">‹ 返回攻略列表</a>' +
       '<div class="cathead" style="--cat-color:' + esc(s.color || "#2b6ef5") + '">' +
         '<div class="cathead__tag">' + esc(s.tagline || "系列") + '</div>' +
         '<h2 class="cathead__name">' + esc(s.name) + '</h2>' +
@@ -1117,4 +1230,19 @@
   applyTheme();
   parseHash();
   render();
+
+  // 推荐位以后台为准：后台改完刷新页面即生效；接口不可用时保留静态文件里的兜底
+  fetch("/api/featured", { credentials: "same-origin" })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (d) {
+      if (!d || !Array.isArray(d.entries)) return;
+      PICKS = d.entries;
+      if (state.route === "home" && !state.query) {
+        var y = window.scrollY;
+        els.main.innerHTML = renderHome();
+        if (window.SP_VOTES && window.SP_VOTES.repaintAll) window.SP_VOTES.repaintAll();
+        window.scrollTo(0, y);
+      }
+    })
+    .catch(function () {});
 })();

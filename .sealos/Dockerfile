@@ -8,7 +8,7 @@ FROM node:22-alpine
 WORKDIR /app
 
 # 只拷需要的部分：静态站与 API 源码（无第三方依赖，无需 npm install）
-COPY api/server.mjs ./api/server.mjs
+COPY api ./api
 COPY site ./site
 
 ENV NODE_ENV=production \

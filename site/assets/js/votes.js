@@ -142,27 +142,38 @@
   function paint(id) {
     var s = stats[id] || { v: 0, l: 0, d: 0 };
     var mine = voted[id] || 0;
+    // 有真实数据才显示数字，避免整站挂着一片「0 次浏览」
+    var hasCount = (Number(s.v) || 0) > 0 || (Number(s.l) || 0) > 0 || (Number(s.d) || 0) > 0;
 
     document.querySelectorAll('[data-vote-id="' + id + '"]').forEach(function (root) {
       var up = root.querySelector(".vote__up");
       var down = root.querySelector(".vote__down");
       var vc = root.querySelector(".vote__views");
       if (up) {
-        up.querySelector(".vote__n").textContent = fmt(s.l);
+        var ln = up.querySelector(".vote__n");
+        // 投票按钮本身要一直在（供人点击），只在 0 时不显示数字
+        if (ln) ln.textContent = (Number(s.l) || 0) > 0 ? fmt(s.l) : "";
+        up.classList.toggle("has-count", (Number(s.l) || 0) > 0);
         up.classList.toggle("is-on", mine === 1);
         up.setAttribute("aria-pressed", mine === 1 ? "true" : "false");
       }
       if (down) {
-        down.querySelector(".vote__n").textContent = fmt(s.d);
+        var dn = down.querySelector(".vote__n");
+        if (dn) dn.textContent = (Number(s.d) || 0) > 0 ? fmt(s.d) : "";
+        down.classList.toggle("has-count", (Number(s.d) || 0) > 0);
         down.classList.toggle("is-on", mine === -1);
         down.setAttribute("aria-pressed", mine === -1 ? "true" : "false");
       }
-      if (vc) vc.textContent = fmt(s.v) + " 次浏览";
+      if (vc) {
+        vc.hidden = !hasCount;
+        vc.textContent = (Number(s.v) || 0) > 0 ? fmt(s.v) + " 次浏览" : "";
+      }
     });
 
     // 列表卡片上的小计数
     document.querySelectorAll('[data-art-stats="' + id + '"]').forEach(function (el) {
-      el.textContent = "👍 " + fmt(s.l) + " · 👀 " + fmt(s.v);
+      el.hidden = !hasCount;
+      el.textContent = hasCount ? "👍 " + fmt(s.l) + " · 👀 " + fmt(s.v) : "";
     });
   }
 

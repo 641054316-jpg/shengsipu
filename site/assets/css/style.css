@@ -744,6 +744,32 @@ button {
   flex: 0 0 auto;
   border-radius: 10px;
   overflow: hidden;
+  position: relative;
+}
+
+/* 相对热度标签：基于真实数据（新发布 / 热门 / 编辑推荐） */
+.art__badge {
+  position: absolute;
+  top: 0;
+  left: 0;
+  font-size: 10px;
+  line-height: 1;
+  padding: 3px 6px;
+  border-radius: 10px 0 8px 0;
+  font-weight: 600;
+  color: #fff;
+}
+
+.art__badge--new {
+  background: rgba(43, 110, 245, 0.9);
+}
+
+.art__badge--hot {
+  background: rgba(229, 72, 77, 0.92);
+}
+
+.art__badge--pick {
+  background: rgba(18, 165, 148, 0.92);
 }
 
 .art__cover img,
@@ -811,6 +837,77 @@ button {
   font-weight: 600;
 }
 
+/* ---------- 编辑推荐 ---------- */
+
+.pick-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.pick {
+  display: flex;
+  gap: 11px;
+  background: var(--surface);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  padding: 10px;
+  border-left: 3px solid var(--accent);
+}
+
+.pick__cover {
+  width: 78px;
+  height: 78px;
+  flex: 0 0 auto;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.pick__cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.pick__body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pick__meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--faint);
+}
+
+.pick__title {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 650;
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.pick__note {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--muted);
+  line-height: 1.5;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
 .serlink {
   display: inline-block;
   font-size: 12.5px;
@@ -874,6 +971,19 @@ button {
   margin-left: auto;
   font-size: 11.5px;
   color: var(--faint);
+}
+
+.vote__views[hidden] {
+  display: none;
+}
+
+/* 计数为 0 时按钮只留表情，不显示「0」 */
+.vote__btn .vote__n:empty {
+  display: none;
+}
+
+.vote__btn.has-count .vote__n:not(:empty) {
+  margin-left: 4px;
 }
 
 .artcover {

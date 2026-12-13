@@ -16,6 +16,7 @@ import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
 import crypto from "node:crypto";
+import { createAdmin } from "./admin.mjs";
 
 const PORT = Number(process.env.PORT || 3000);
 const SITE_DIR = process.env.SITE_DIR || "/app/site";
@@ -223,9 +224,12 @@ function resolveFile(urlPath) {
 }
 
 function cacheHeader(ext, rel) {
-  // HTML 与数据文件不缓存，静态资源短缓存（未做内容 hash，无法长缓存）
+  // 未做内容 hash，无法长缓存：HTML / 数据 / JS / CSS 一律要求回源校验，
+  // 否则每次发布后要等缓存过期才生效（表现为「部署了但看不到变化」）。
+  // 图片字体这类不常变的资源给短缓存。
   if (ext === ".html" || rel.startsWith("/data/")) return "no-cache";
-  return "public, max-age=3600";
+  if (ext === ".js" || ext === ".mjs" || ext === ".css") return "no-cache";
+  return "public, max-age=600";
 }
 
 function serveStatic(req, res, urlPath) {
@@ -352,8 +356,24 @@ async function handleApi(req, res, url) {
 
 loadState();
 
+// 管理后台：凭据从环境变量读取（ADMIN_PHONE / ADMIN_CODE），不落在代码里
+const adminHandler = createAdmin({
+  dataDir: DATA_DIR,
+  siteDir: SITE_DIR,
+  getCounters: () => state,
+});
+
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, "http://localhost");
+
+  // 管理后台页面与接口优先匹配
+  if (url.pathname === "/admin" || url.pathname.startsWith("/api/admin/") || url.pathname === "/api/featured") {
+    adminHandler(req, res, url).catch((e) => {
+      console.error("[admin] 出错：", e);
+      if (!res.headersSent) sendJson(res, 500, { error: "internal error" });
+    });
+    return;
+  }
 
   if (url.pathname.startsWith("/api/")) {
     handleApi(req, res, url).catch((e) => {
