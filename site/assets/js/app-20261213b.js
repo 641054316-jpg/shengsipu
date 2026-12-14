@@ -449,7 +449,7 @@
     else if (hotIdSet()[a.id]) badge = '<span class="art__badge art__badge--hot">热门</span>';
     else if (isNewArticle(a)) badge = '<span class="art__badge art__badge--new">新发布</span>';
     return '' +
-      '<a class="art" href="#/article/' + esc(a.id) + '">' +
+      '<a class="art" href="/a/' + esc(a.id) + '.html">' +
         '<div class="art__cover"><img src="' + esc(a.cover) + '" alt="" loading="lazy">' + badge + '</div>' +
         '<div class="art__body">' +
           '<div class="art__meta">' +
@@ -513,7 +513,7 @@
   function catCards() {
     return '<div class="catgrid">' + SITES.categories.map(function (c) {
       return '' +
-        '<a class="catcard" href="#/cats/' + esc(c.id) + '" style="--cat-color:' + esc(c.color || "#2b6ef5") + '">' +
+        '<a class="catcard" href="/c/' + esc(c.id) + '.html" style="--cat-color:' + esc(c.color || "#2b6ef5") + '">' +
           '<span class="catcard__bar"></span>' +
           '<span class="catcard__name">' + esc(c.name) + '</span>' +
           '<span class="catcard__tag">' + esc(c.tagline || "") + '</span>' +
@@ -548,7 +548,7 @@
       html += '<section class="section">' +
         sectionHead("编辑推荐") +
         '<div class="pick-list">' + picks.map(function (o) {
-          return '<a class="pick" href="#/article/' + esc(o.article.id) + '">' +
+          return '<a class="pick" href="/a/' + esc(o.article.id) + '.html">' +
             '<div class="pick__cover"><img src="' + esc(o.article.cover) + '" alt="" loading="lazy"></div>' +
             '<div class="pick__body">' +
               '<div class="pick__meta">' +
@@ -859,7 +859,7 @@
       });
       if (!list.length) return;
       html += '<section class="section">' +
-        sectionHead(s.name + ' · ' + list.length, "#/series/" + s.id, "系列页", s.color) +
+        sectionHead(s.name + ' · ' + list.length, "/s/" + s.id + ".html", "系列页", s.color) +
         '<div class="art-list">' + list.map(articleCard).join("") + '</div>' +
       '</section>';
     });
@@ -916,7 +916,7 @@
         }).join("") + '</div>' +
         (function () {
           var ser = seriesOf(a);
-          return ser ? '<a class="serlink" href="#/series/' + esc(ser.id) +
+          return ser ? '<a class="serlink" href="/s/' + esc(ser.id) + '.html' +
             '" style="color:' + esc(ser.color) + '">所属系列：' + esc(ser.name) + ' ›</a>' : "";
         })() +
         '<div class="abody">' + articleBody(a) + '</div>' +
@@ -986,6 +986,8 @@
   /* ---------------- 路由 ---------------- */
 
   function parseHash() {
+    var mArt = location.hash.match(/^#\/article\/([^/?#]+)/);
+    if (mArt && articleById(mArt[1])) { location.replace('/a/' + encodeURIComponent(mArt[1]) + '.html'); return; }
     state.seriesId = null;
     state.tag = null;
     var h = location.hash.replace(/^#\/?/, "");

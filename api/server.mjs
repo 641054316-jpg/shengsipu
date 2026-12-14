@@ -233,12 +233,19 @@ function cacheHeader(ext, rel) {
 }
 
 function serveStatic(req, res, urlPath) {
-  // 无扩展名的路径回退到 index.html（hash 路由不需要，但保证首页可访问）
+  // 找不到的路径返回 404，不再把首页当成成功页面。
+  // 首页 / 仍由 resolveFile 映射到 index.html。
   let file = resolveFile(urlPath);
-  if (!file && !path.extname(urlPath)) file = path.join(SITE_DIR, "index.html");
+  let status = 200;
   if (!file) {
-    res.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
-    return res.end("404 Not Found");
+    const missing = path.join(SITE_DIR, "404.html");
+    if (fs.existsSync(missing)) {
+      file = missing;
+      status = 404;
+    } else {
+      res.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
+      return res.end("404 Not Found");
+    }
   }
 
   const ext = path.extname(file).toLowerCase();
@@ -266,7 +273,7 @@ function serveStatic(req, res, urlPath) {
     headers.vary = "Accept-Encoding";
   }
   headers["content-length"] = body.length;
-  res.writeHead(200, headers);
+  res.writeHead(status, headers);
   if (req.method === "HEAD") return res.end();
   res.end(body);
 }
