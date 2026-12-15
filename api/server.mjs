@@ -17,6 +17,7 @@ import path from "node:path";
 import zlib from "node:zlib";
 import crypto from "node:crypto";
 import { createAdmin } from "./admin.mjs";
+import { resolvePublishedArticle } from "./article-store.mjs";
 
 const PORT = Number(process.env.PORT || 3000);
 const SITE_DIR = process.env.SITE_DIR || "/app/site";
@@ -233,9 +234,12 @@ function cacheHeader(ext, rel) {
 }
 
 function serveStatic(req, res, urlPath) {
+  // 后台发布的文章页在数据目录。有这份生成页时优先于仓库里的基线页，
+  // 这样发布能在本机生效，而保存草稿不会改到读者看到的文件。
+  const overlay = resolvePublishedArticle(DATA_DIR, urlPath);
   // 找不到的路径返回 404，不再把首页当成成功页面。
   // 首页 / 仍由 resolveFile 映射到 index.html。
-  let file = resolveFile(urlPath);
+  let file = overlay || resolveFile(urlPath);
   let status = 200;
   if (!file) {
     const missing = path.join(SITE_DIR, "404.html");
@@ -250,7 +254,7 @@ function serveStatic(req, res, urlPath) {
 
   const ext = path.extname(file).toLowerCase();
   const type = MIME[ext] || "application/octet-stream";
-  const rel = file.slice(SITE_DIR.length);
+  const rel = overlay ? urlPath.split("?")[0] : file.slice(SITE_DIR.length);
   const headers = {
     "content-type": type,
     "cache-control": cacheHeader(ext, rel),
