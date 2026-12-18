@@ -37,14 +37,14 @@ window.COUPON_PLATFORMS = {
     {
       name: "拼多多",
       icon: "assets/img/platforms/pdd.png",
-      go: "",
+      go: "https://p.pinduoduo.com/lvBkdRfM?sc=EFAC",
       app: "pinduoduo://",
       m: "https://mobile.yangkeduo.com"
     },
     {
       name: "美团",
       icon: "assets/img/platforms/meituan.ico",
-      go: "",
+      go: "https://dpurl.cn/NwPBzs6z",
       app: "imeituan://",
       m: "https://m.meituan.com"
     },

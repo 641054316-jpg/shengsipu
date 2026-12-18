@@ -989,7 +989,12 @@
   }
 
   function renderCoupon() {
-    var platforms = COUPON.platforms || [];
+    // 只显示已配置推广链接的平台。
+    // 没有 go 的平台点下去只能到 App 首页或 m 站首页，兑现不了「到达领券页面」，
+    // 补齐推广链接后会自动出现在这里，不需要改代码。
+    var platforms = (COUPON.platforms || []).filter(function (p) {
+      return !!(p && p.go);
+    });
     // 转换器是否开放，由数据文件里的开关控制。
     // 京东联盟接口接通前先关闭，页面只留平台入口；接通后把开关改成 true 即可。
     var convOn = !!COUPON.converterEnabled;
