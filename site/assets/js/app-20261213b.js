@@ -57,6 +57,11 @@
       .sort(function (x, y) { return articleDateKey(y).localeCompare(articleDateKey(x)); })
   };
 
+  // 资讯模块总开关。资讯数据（site/data/news*.js）长期未更新，
+  // 首页「最新资讯」、分类页资讯、搜索里的资讯、tab3 的「资讯」子标签一并收起。
+  // 数据文件仍保留在仓库里，日后恢复更新把这里改成 true 即可。
+  var SHOW_NEWS = false;
+
   // 排序评分：浏览 + 赞踩 + 时效（由 votes.js 提供，未加载时退化为纯时效）
   function scoreOf(a) {
     var V = window.SP_VOTES;
@@ -658,7 +663,7 @@
       '</section>';
     }
 
-    if (latest.length) {
+    if (SHOW_NEWS && latest.length) {
       html += '<section class="section">' +
         sectionHead("最新资讯", "#/news", "更多") +
         '<div class="news-list">' + latest.map(newsCard).join("") + '</div>' +
@@ -688,7 +693,7 @@
       '</section>';
     }
 
-    if (news.length) {
+    if (SHOW_NEWS && news.length) {
       html += '<section class="section">' +
         sectionHead('资讯 · ' + news.length) +
         '<div class="news-list">' + news.map(newsCard).join("") + '</div>' +
@@ -791,14 +796,14 @@
         '</section>';
       }
 
-      if (catNews.length) {
+      if (SHOW_NEWS && catNews.length) {
         html += '<section class="section">' +
           sectionHead('最新资讯 · ' + catNews.length + ' 条', "#/news/" + cat.id, "更多") +
           '<div class="news-list">' + catNews.map(newsCard).join("") + '</div>' +
         '</section>';
       }
 
-      if (!tags.length && !arts.length && !catNews.length) {
+      if (!tags.length && !arts.length && !(SHOW_NEWS && catNews.length)) {
         html += emptyBox("这个分类还没有内容", "稍后再来看看，或到「分类」里浏览其他内容。");
       }
       return html;
@@ -835,20 +840,24 @@
     }));
 
     // 顶部切换：攻略（默认） / 资讯
-    var tab = state.newsTab === "news" ? "news" : "guide";
-    var seg = '<div class="segment segment--page">' +
-      '<button type="button" data-action="news-tab" data-tab3="guide"' +
-        (tab === "guide" ? ' class="is-active"' : "") + '>攻略 · ' + arts.length + '</button>' +
-      '<button type="button" data-action="news-tab" data-tab3="news"' +
-        (tab === "news" ? ' class="is-active"' : "") + '>资讯 · ' + items.length + '</button>' +
-    '</div>';
+    // 资讯关闭时这个 tab 就是纯「攻略」，不再显示切换器
+    var tab = SHOW_NEWS && state.newsTab === "news" ? "news" : "guide";
+    var seg = SHOW_NEWS
+      ? '<div class="segment segment--page">' +
+          '<button type="button" data-action="news-tab" data-tab3="guide"' +
+            (tab === "guide" ? ' class="is-active"' : "") + '>攻略 · ' + arts.length + '</button>' +
+          '<button type="button" data-action="news-tab" data-tab3="news"' +
+            (tab === "news" ? ' class="is-active"' : "") + '>资讯 · ' + items.length + '</button>' +
+        '</div>'
+      : '';
 
     if (tab === "guide") {
       return seg + '<section class="section">' +
         sectionHead(guideLabel(catNameOf(state.cat)) + ' · ' + arts.length,
-          state.cat === "all" ? "#/articles" : "#/articles/" + state.cat, "全部") +
+          SHOW_NEWS && state.cat === "all" ? "#/articles" : (SHOW_NEWS ? "#/articles/" + state.cat : null),
+          SHOW_NEWS ? "全部" : "") +
         (arts.length
-          ? '<div class="art-list">' + arts.slice(0, 12).map(articleCard).join("") + '</div>'
+          ? '<div class="art-list">' + arts.slice(0, SHOW_NEWS ? 12 : 24).map(articleCard).join("") + '</div>'
           : emptyBox("这个分类还没有攻略", "换个分类看看，或选择「全部」。")) +
       '</section>';
     }
