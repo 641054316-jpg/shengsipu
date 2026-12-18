@@ -341,6 +341,26 @@
     }, 1600);
   }
 
+  // 复制兜底：老浏览器没有 navigator.clipboard 时走 textarea + execCommand
+  function legacyCopy(text, done) {
+    try {
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.top = "-1000px";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = document.execCommand("copy");
+      document.body.removeChild(ta);
+      if (ok && typeof done === "function") done();
+      else toast("复制没成功，请长按选中");
+    } catch (e) {
+      toast("复制没成功，请长按选中");
+    }
+  }
+
   /* ---------------- 主题 ---------------- */
 
   function applyTheme() {
@@ -898,6 +918,176 @@
 
   /* ---------------- 攻略 ---------------- */
 
+  /* ---------------- 找优惠券 ---------------- */
+
+  var COUPON = window.COUPON_PLATFORMS || { platforms: [], converters: [] };
+
+  // 平台入口，两种走法：
+  //
+  // 1) 配了 go（推广链接）：直接打开 go，不再先调 App scheme。
+  //    原因：推广链接本身已带推广位参数，且平台侧会自己处理「装了就跳 App、
+  //    没装就看移动页」。如果我们先跳 App scheme，用户进了 App 首页，
+  //    推广链接根本没被访问，佣金就丢了。
+  //
+  // 2) 没配 go：先试唤起 App，约 1.5 秒没跳走就落到 m 站。
+  //    用 visibilitychange 判定「已经切走」，避免用户从 App 返回时又被踢到浏览器。
+  function openPlatform(p) {
+    if (!p) return;
+
+    if (p.go) {
+      window.open(p.go, "_blank", "noopener");
+      return;
+    }
+
+    var web = p.m || "";
+    if (!web) return;
+    if (!p.app) {
+      window.open(web, "_blank", "noopener");
+      return;
+    }
+    var left = false;
+    var mark = function () {
+      if (document.hidden) left = true;
+    };
+    document.addEventListener("visibilitychange", mark);
+    var t0 = Date.now();
+    try {
+      location.href = p.app;
+    } catch (e) {
+      /* 唤起失败不阻断流程，下面兜底 */
+    }
+    setTimeout(function () {
+      document.removeEventListener("visibilitychange", mark);
+      if (left || document.hidden) return;
+      // 没切走说明没装上，落 m 站
+      if (Date.now() - t0 < 3000) window.open(web, "_blank", "noopener");
+    }, 1500);
+  }
+
+  function platformTile(p) {
+    // 有官方图标就用图标；加载失败时退回首字母，避免出现空白方块
+    // 注意顺序：先取 parentNode 再 remove()，否则 parentNode 已为 null
+    var inner = p.icon
+      ? '<img class="tile__logo" src="' + esc(p.icon) + '" alt="" loading="lazy" ' +
+          'onerror="var b=this.parentNode;this.remove();' +
+          'b.classList.add(\'tile__icon--fallback\');b.textContent=\'' + esc(glyph(p.name)) + '\'">'
+      : esc(glyph(p.name));
+    var style = p.icon ? "" : ' style="' + iconStyle(p.name) + '"';
+    return '<button class="tile" type="button" data-platform="' + esc(p.name) + '">' +
+      '<span class="tile__icon" data-glyph="' + esc(glyph(p.name)) + '"' +
+        ' data-style="' + esc(iconStyle(p.name)) + '"' + style + '>' + inner + '</span>' +
+      '<span class="tile__name">' + esc(p.name) + '</span>' +
+    '</button>';
+  }
+
+  function converterOptions() {
+    return (COUPON.converters || []).map(function (c) {
+      return '<option value="' + esc(c.id) + '"' + (c.ready ? "" : ' disabled') + '>' +
+        esc(c.name) + (c.ready ? "" : "（即将支持）") +
+      '</option>';
+    }).join("");
+  }
+
+  function renderCoupon() {
+    var platforms = COUPON.platforms || [];
+    // 转换器是否开放，由数据文件里的开关控制。
+    // 京东联盟接口接通前先关闭，页面只留平台入口；接通后把开关改成 true 即可。
+    var convOn = !!COUPON.converterEnabled;
+
+    var html = '<div class="couphead">' +
+      '<h1 class="couptitle">找优惠券</h1>' +
+      '<p class="coupdesc">' + (convOn
+        ? "把商品链接或口令粘到下面，帮你查查这件商品有没有隐藏优惠券。很多券不摆在商品页上，领了再下单能省一笔。"
+        : "各购物网站入口接入了优惠券的聚合入口，点击即可快速打开 App 到达对应领券页面。") +
+      '</p>' +
+    '</div>';
+
+    // 一、平台入口
+    html += '<section class="section">' +
+      sectionHead("常逛的平台") +
+      '<div class="tiles">' + platforms.map(platformTile).join("") + '</div>' +
+    '</section>';
+
+    // 转换器未开放时到此为止
+    if (!convOn) return html;
+
+    // 二、推广转换器
+    html += '<section class="section">' +
+      sectionHead("查隐藏优惠券") +
+      '<div class="conv">' +
+        '<div class="conv__row">' +
+          '<label class="conv__label" for="convPlatform">平台</label>' +
+          '<select class="conv__select" id="convPlatform">' + converterOptions() + '</select>' +
+        '</div>' +
+        '<label class="conv__label" for="convInput">商品链接或口令</label>' +
+        '<textarea class="conv__input" id="convInput" rows="3" ' +
+          'placeholder="粘贴商品链接，或复制来的宝贝口令"></textarea>' +
+        '<button class="conv__submit" type="button" data-action="convert">找优惠券</button>' +
+        '<div class="conv__result" id="convResult" hidden></div>' +
+      '</div>' +
+    '</section>';
+
+    return html;
+  }
+
+  // 转换器：调服务端接口，密钥只在服务端。
+  // 接口没接通时如实说没接通，不返回假数据。
+  function runConvert() {
+    var input = document.getElementById("convInput");
+    var sel = document.getElementById("convPlatform");
+    var box = document.getElementById("convResult");
+    if (!input || !box) return;
+
+    var text = (input.value || "").trim();
+    var platform = sel ? sel.value : "jd";
+    box.hidden = false;
+
+    if (!text) {
+      box.className = "conv__result is-error";
+      box.textContent = "先把商品链接或口令粘贴进来。";
+      return;
+    }
+
+    box.className = "conv__result is-loading";
+    box.textContent = "正在查优惠券…";
+
+    fetch("/api/promo/convert", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({ platform: platform, input: text })
+    })
+      .then(function (r) {
+        return r.json().then(function (d) { return { ok: r.ok, data: d }; });
+      })
+      .then(function (res) {
+        var d = res.data || {};
+        if (!res.ok || !d.ok) {
+          box.className = "conv__result is-error";
+          box.textContent = d.message || "没查到这张券，换个链接或稍后再试。";
+          return;
+        }
+        box.className = "conv__result";
+        var rows = '<div class="convres__row">' +
+          '<span class="convres__k">领券下单</span>' +
+          '<span class="convres__v">' + esc(d.shortUrl || "") + '</span>' +
+          '<button class="convres__copy" type="button" data-copy="' + esc(d.shortUrl || "") + '">复制</button>' +
+        '</div>';
+        if (d.couponText) {
+          rows += '<div class="convres__row">' +
+            '<span class="convres__k">优惠券</span>' +
+            '<span class="convres__v">' + esc(d.couponText) + '</span>' +
+            '<button class="convres__copy" type="button" data-copy="' + esc(d.couponText) + '">复制</button>' +
+          '</div>';
+        }
+        box.innerHTML = rows;
+      })
+      .catch(function () {
+        box.className = "conv__result is-error";
+        box.textContent = "网络不通，券没查到，稍后再试。";
+      });
+  }
+
   // 正文只认 bodyHtml，并先过白名单。清洗脚本没加载时不把原文塞进页面。
   function articleBody(a) {
     var raw = a && typeof a.bodyHtml === "string" ? a.bodyHtml : "";
@@ -1058,7 +1248,7 @@
     var h = location.hash.replace(/^#\/?/, "");
     var parts = h.split("/").filter(Boolean);
     var route = parts[0] || "home";
-    if (["home", "cats", "news", "me", "articles", "article", "series", "tag"].indexOf(route) === -1) route = "home";
+    if (["home", "cats", "news", "coupon", "me", "articles", "article", "series", "tag"].indexOf(route) === -1) route = "home";
     state.route = route;
     if (route === "cats") {
       state.cat = parts[1] && catById(parts[1]) ? parts[1] : "all";
@@ -1094,6 +1284,7 @@
     if (state.route === "home") html = renderHome();
     else if (state.route === "cats") html = renderCats();
     else if (state.route === "news") html = renderNews();
+    else if (state.route === "coupon") html = renderCoupon();
     else if (state.route === "articles") html = renderArticles();
     else if (state.route === "series") html = renderSeries();
     else if (state.route === "article") html = renderArticle();
@@ -1130,6 +1321,7 @@
     if (state.route === "home") html = renderHome();
     else if (state.route === "cats") html = renderCats();
     else if (state.route === "news") html = renderNews();
+    else if (state.route === "coupon") html = renderCoupon();
     else if (state.route === "articles") html = renderArticles();
     else if (state.route === "series") html = renderSeries();
     else if (state.route === "article") html = renderArticle();
@@ -1241,6 +1433,33 @@
       return;
     }
 
+    // 转换结果里的「复制」
+    var copyBtn = e.target.closest("[data-copy]");
+    if (copyBtn) {
+      e.preventDefault();
+      var val = copyBtn.getAttribute("data-copy") || "";
+      if (!val) return;
+      var done = function () { toast("已复制"); };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(val).then(done).catch(function () {
+          legacyCopy(val, done);
+        });
+      } else {
+        legacyCopy(val, done);
+      }
+      return;
+    }
+
+    // 找优惠券：平台入口（先试唤起 App，失败落 m 站）
+    var plat = e.target.closest("[data-platform]");
+    if (plat) {
+      e.preventDefault();
+      var want = plat.getAttribute("data-platform");
+      var target = (COUPON.platforms || []).filter(function (p) { return p.name === want; })[0];
+      if (target) openPlatform(target);
+      return;
+    }
+
     var themeBtn = e.target.closest("[data-theme-set]");
     if (themeBtn) {
       setTheme(themeBtn.dataset.themeSet);
@@ -1269,6 +1488,10 @@
         saveFav();
         render();
         toast("已清空收藏");
+      }
+      if (kind === "convert") {
+        runConvert();
+        return;
       }
     }
   });

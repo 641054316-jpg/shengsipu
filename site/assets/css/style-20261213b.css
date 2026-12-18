@@ -599,6 +599,22 @@ button {
   transform: scale(0.93);
 }
 
+/* 平台官方图标：等比缩放，居中，不拉伸 */
+.tile__logo {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+  display: block;
+  border-radius: 6px;
+  pointer-events: none;
+}
+
+/* 图标加载失败时，退回首字母（JS 会写入文字） */
+.tile__icon--fallback {
+  font-size: 22px;
+  font-weight: 700;
+}
+
 .tile__name {
   font-size: 11.5px;
   color: var(--muted);
@@ -1488,6 +1504,158 @@ button {
   border-radius: 9px;
   font-size: 13.5px;
   text-align: center;
+}
+
+/* ---------- 找优惠券 ---------- */
+
+.couphead {
+  margin: 4px 0 2px;
+}
+
+.couptitle {
+  margin: 0 0 6px;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+}
+
+.coupdesc {
+  margin: 0;
+  font-size: 12.8px;
+  line-height: 1.62;
+  color: var(--muted);
+}
+
+/* 推广转换器卡片 */
+.conv {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  background: var(--surface);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  padding: 14px;
+}
+
+.conv__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.conv__label {
+  font-size: 12px;
+  color: var(--muted);
+  flex: 0 0 auto;
+}
+
+.conv__select {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 13px;
+}
+
+.conv__select:focus {
+  outline: 2px solid var(--gold);
+  outline-offset: 1px;
+}
+
+.conv__input {
+  width: 100%;
+  padding: 10px 11px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.55;
+  resize: vertical;
+  font-family: inherit;
+}
+
+.conv__input:focus {
+  outline: 2px solid var(--gold);
+  outline-offset: 1px;
+}
+
+.conv__submit {
+  width: 100%;
+  padding: 11px 0;
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: 0.5px;
+}
+
+.conv__submit:active {
+  opacity: 0.86;
+}
+
+.conv__result {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 11px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--gold-soft);
+  color: var(--gold-ink);
+  font-size: 12.5px;
+  line-height: 1.6;
+  word-break: break-all;
+}
+
+/* display:flex 会盖掉 [hidden] 的 display:none，这里显式补回 */
+.conv__result[hidden] {
+  display: none;
+}
+
+.conv__result.is-error {
+  background: var(--accent-soft);
+  color: var(--danger);
+}
+
+.conv__result.is-loading {
+  color: var(--muted);
+}
+
+/* 结果行：标题 / 值 / 复制 */
+.convres__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.convres__k {
+  flex: 0 0 auto;
+  font-size: 11.5px;
+  opacity: 0.75;
+}
+
+.convres__v {
+  flex: 1 1 auto;
+  min-width: 0;
+  word-break: break-all;
+}
+
+.convres__copy {
+  flex: 0 0 auto;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  font-size: 11.5px;
+  color: var(--text);
+}
+
+.convres__copy:active {
+  color: var(--accent);
 }
 
 /* ---------- 分享（平台图标按钮） ---------- */

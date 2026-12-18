@@ -1,0 +1,91 @@
+/**
+ * 盛世普 · 找优惠券页 · 平台入口数据
+ * ------------------------------------------------------------------
+ * 每个平台三个地址：
+ *   go  —— 跳转地址（推广链接或平台首页），点图标时用它
+ *   app —— App URL Scheme，先尝试唤起 App
+ *   m   —— 移动站地址，唤起失败后的兜底
+ *
+ * 已有推广链接的三个平台（京东 / 淘宝 / 唯品会）：
+ *   go 填推广短链，点图标直接进你的推广页；唤起 App 仍走 app -> m 兜底。
+ *   注意：这三条短链指向具体商品或活动，不是平台通用首页。
+ *
+ * 其余平台暂无推广链接，go 留空，点击走 app -> m。
+ *
+ * 关于 app scheme：
+ *   各平台公开的唤起协议，**未经真机逐个验证**。某个平台若不生效，
+ *   把该条的 app 置空即可，点击会直接走 go 或 m。
+ * ------------------------------------------------------------------
+ */
+window.COUPON_PLATFORMS = {
+  updatedAt: "2026-12-18",
+  platforms: [
+    {
+      name: "京东",
+      icon: "assets/img/platforms/jd.ico",
+      go: "https://union-click.jd.com/jdc?e=618%7Cpc%7C&p=JF8BAPEJK1olXDYDZBoCUBVIMzZNXhpXVhgcDwYCXhxDXHBTTkRHA1ocDBsJVEVTbT9aXjVUUUJdDAACFBtFRjdPQx5dSkJdDAACZgpHVTtmQw4ZXgYGUlltfkxvQDVXXy91CFpZLQAfDixxXGd7a1cZbQcyVl9eCU8WAWcKK2sVXjZJOl9tCkkRBGsLGloRbQYEXFhZAEMWC2YKGV8lWgYLZFpdAE8SBm0IHEcSVQYKVV9tOHsUM2gIEk8TL0dQQFgvOHsUA18LK2sXXAcGXW5t1sana2xxXi5lXlZ-AyANcx1EW7GFq0ppKgQAXF9MOHsnM244",
+      app: "openapp.jdmobile://",
+      m: "https://m.jd.com"
+    },
+    {
+      name: "淘宝",
+      icon: "assets/img/platforms/taobao.png",
+      go: "https://s.click.taobao.com/HIk7gig",
+      app: "taobao://",
+      m: "https://m.taobao.com"
+    },
+    {
+      name: "拼多多",
+      icon: "assets/img/platforms/pdd.png",
+      go: "",
+      app: "pinduoduo://",
+      m: "https://mobile.yangkeduo.com"
+    },
+    {
+      name: "美团",
+      icon: "assets/img/platforms/meituan.ico",
+      go: "",
+      app: "imeituan://",
+      m: "https://m.meituan.com"
+    },
+    {
+      name: "饿了么",
+      icon: "assets/img/platforms/eleme.png",
+      go: "",
+      app: "eleme://",
+      m: "https://m.ele.me"
+    },
+    {
+      name: "携程",
+      icon: "assets/img/platforms/ctrip.png",
+      go: "",
+      app: "ctrip://",
+      m: "https://m.ctrip.com"
+    },
+    {
+      name: "唯品会",
+      icon: "assets/img/platforms/vip.ico",
+      go: "https://t.vip.com/dICfyZS4Oj8?",
+      app: "vipshop://",
+      m: "https://m.vip.com"
+    },
+    {
+      name: "苏宁易购",
+      icon: "assets/img/platforms/suning.ico",
+      go: "",
+      app: "suning://",
+      m: "https://m.suning.com"
+    }
+  ],
+  // 转换器（查隐藏优惠券）是否对读者开放。
+  // 后端 /api/promo/convert 尚未接通京东联盟接口，先关闭，只放出平台入口。
+  // 等接口调通后把这里改成 true 即可，前端其余代码不用动。
+  converterEnabled: false,
+  // 转换器支持的平台。ready=false 的在下拉里置灰，标注「即将支持」
+  converters: [
+    { id: "jd",     name: "京东",   ready: true },
+    { id: "taobao", name: "淘宝",   ready: false },
+    { id: "pdd",    name: "拼多多", ready: false },
+    { id: "vip",    name: "唯品会", ready: false }
+  ]
+};
