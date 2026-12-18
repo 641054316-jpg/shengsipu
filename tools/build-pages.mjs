@@ -6,7 +6,7 @@
  * 相对上游新增（避免以后新增文章冲掉本地修复）：
  *  1) 「继续读」改为同系列上一篇/下一篇，并链到 /s/<系列>.html
  *  2) 生成可收录目录页 /c/<大类>.html、/s/<系列>.html
- *  3) 生成 about.html（内容原则）
+ *  3) 生成 about.html（网站定位与四大分类）
  *  4) sitemap 纳入目录页、关于页、/routes/*.html
  *  5) 生成 data/articles-index.js（无正文，供首页减负）
  *  6) 页脚加入目录与关于链接
@@ -49,6 +49,89 @@ const N = articles.length;
 const item = (a) =>
   `<a class="news" href="/a/${a.id}.html"><div class="news__meta"><span class="news__cat">${esc(a.cat)}</span><span>${esc(a.date)}</span></div><h3 class="news__title">${esc(a.title)}</h3><p class="news__desc">${esc(a.excerpt)}</p></a>`;
 
+/* ---------- 栏目页阅读顺序与系列顺序 ---------- */
+// 四大分类各自服务谁：用于关于页说明，避免写成「只帮赚小钱的人」
+const CATEGORY_PURPOSE = {
+  "赚小钱": "帮普通人用已有的能力和时间，多一份可落地的额外收入。",
+  "省小钱": "帮日常消费的人，在同样的东西上少付钱。",
+  "赚大钱": "帮开始打理长期财务的人，把钱放到能持续积累的地方。",
+  "省大钱": "帮家庭守住已有积蓄，避免一次大的风险或健康损失把多年积累吃掉。",
+};
+
+// 每类的阅读顺序：只用已有文章，不新写内容
+const READING_ORDER = {
+  "赚小钱": [
+    { id: "wzl-fraud", note: "先排除骗局：先交钱的都是骗局" },
+    { id: "rijie-duanqigong", note: "看一篇有来源的经验：别人怎么找活、拿了多少" },
+    { id: "rijie-pit", note: "接活前核对押金、扣证、阴阳价" },
+  ],
+  "省小钱": [
+    { id: "yitao", note: "从最常见的淘宝返利开始" },
+    { id: "price-protect", note: "买完降价可以退差价" },
+  ],
+  "赚大钱": [
+    { id: "fin-compound", note: "先理解复利，再谈收益" },
+    { id: "alloc-four", note: "把家里的钱分成四笔" },
+  ],
+  "省大钱": [
+    { id: "ins-order", note: "保险先买对顺序，再谈买什么" },
+    { id: "harm-label", note: "三秒看懂配料表" },
+  ],
+};
+
+// 赚小钱栏目内的系列顺序：官方任务放最后（多换成水果红包，离钱更远）
+const SERIES_ORDER = ["dayjob", "ai", "rider", "content", "money-app", "task"];
+
+// 系列页的「先读这三篇」：只用已有文章，不新写内容。
+// 这个阶段先给赚小钱系列加，其余三类沿用列表顺序（方案原文如此）。
+const SERIES_FIRST_READ = {
+  dayjob: ["rijie-duanqigong", "kuaima", "rijie-pit"],
+  ai: ["ai-intro", "jushen-shuju-caiji", "baidu-zhongce"],
+  rider: ["mt-zhongbao", "fengniao-zb", "sf-shansong"],
+  content: ["writing-roadmap", "gzh-start", "xhs-writing"],
+  "money-app": ["wzl-fraud", "wangzhuan-jianbie", "jsb-truth"],
+  task: ["youhuo", "wenjuan", "baba-farm"],
+};
+
+function seriesFirstReadBlock(seriesId, list) {
+  const ids = SERIES_FIRST_READ[seriesId];
+  if (!ids) return "";
+  const byId = new Map(list.map((a) => [a.id, a]));
+  const rows = ids
+    .map((id) => byId.get(id))
+    .filter(Boolean)
+    .map((a, i) => `<li><a href="/a/${a.id}.html">${esc(a.title)}</a></li>`)
+    .join("");
+  if (!rows) return "";
+  return `  <section class="section"><div class="section__head"><h2 class="section__title"><span class="dot"></span>先读这三篇</h2></div><ol class="readorder">${rows}</ol></section>
+`;
+}
+
+function sortedSeries(list, catId) {
+  if (catId !== "earn-small") return list;
+  const idx = (s) => {
+    const i = SERIES_ORDER.indexOf(s.id);
+    return i < 0 ? 99 : i;
+  };
+  return list.slice().sort((a, b) => idx(a) - idx(b));
+}
+
+function readingOrderBlock(cat, articles) {
+  const plan = READING_ORDER[cat.name];
+  if (!plan) return "";
+  const byId = new Map(articles.map((a) => [a.id, a]));
+  const rows = plan
+    .map((p, i) => {
+      const a = byId.get(p.id);
+      if (!a) return "";
+      return `<li><a href="/a/${a.id}.html">${esc(a.title)}</a>：${esc(p.note)}</li>`;
+    })
+    .filter(Boolean)
+    .join("");
+  if (!rows) return "";
+  return `  <section class="section"><div class="section__head"><h2 class="section__title"><span class="dot"></span>先读这几篇</h2></div><ol class="readorder">${rows}</ol></section>
+`;
+}
 /* ---------- 文章页 ---------- */
 fs.mkdirSync(OUT, { recursive: true });
 let written = 0;
@@ -64,20 +147,24 @@ const extraUrls = [];
 
 for (const c of categories) {
   const list = articles.filter((a) => a.cat === c.name);
-  const sers = seriesList.filter((s) => list.some((a) => seriesOf(a) && seriesOf(a).id === s.id));
+  const sers = sortedSeries(
+    seriesList.filter((s) => list.some((a) => seriesOf(a) && seriesOf(a).id === s.id)),
+    c.id
+  );
   const misc = list.filter((a) => !seriesOf(a));
   const url = `${SITE}/c/${c.id}.html`;
   let body = `<body><div class="app"><main class="main">
   <a class="artpage__back" href="/">‹ 返回盛世普首页</a>
   <div class="cathead" style="--cat-color:${esc(c.color)}"><div class="cathead__tag">${esc(c.tagline)}</div><h1 class="cathead__name">${esc(c.name)}</h1><p class="cathead__desc">${esc(c.desc)}</p></div>
 `;
+  body += readingOrderBlock(c, list);
   for (const s of sers) {
     const sa = list.filter((a) => seriesOf(a) && seriesOf(a).id === s.id);
     body += `  <section class="section"><div class="section__head"><h2 class="section__title"><span class="dot" style="background:${esc(s.color)}"></span>${esc(s.name)} · ${sa.length}</h2><a class="section__more" href="/s/${s.id}.html">系列页 ›</a></div><div class="news-list">${sa.map(item).join("")}</div></section>
 `;
   }
   if (misc.length) {
-    body += `  <section class="section"><div class="section__head"><h2 class="section__title"><span class="dot"></span>其他攻略 · ${misc.length}</h2></div><div class="news-list">${misc.map(item).join("")}</div></section>
+    body += `  <section class="section"><div class="section__head"><h2 class="section__title"><span class="dot"></span>其他攻略 · ${misc.length}</h2></div><p class="section__note">下面这${misc.length > 1 ? "几篇" : "一篇"}单独成篇，暂不归入任何系列。</p><div class="news-list">${misc.map(item).join("")}</div></section>
 `;
   }
   if (c.id === "save-small") {
@@ -103,9 +190,9 @@ for (const s of seriesList) {
   const body = `<body><div class="app"><main class="main">
   <a class="artpage__back" href="/c/${cat ? cat.id : "save-small"}.html">‹ 返回${esc(cat ? cat.name : "栏目")}</a>
   <div class="cathead" style="--cat-color:${esc(s.color)}"><div class="cathead__tag">${esc(s.tagline || "")}</div><h1 class="cathead__name">${esc(s.name)}</h1><p class="cathead__desc">${esc(s.desc || "")}</p></div>
-  <section class="section"><div class="section__head"><h2 class="section__title"><span class="dot"></span>系列文章 · ${list.length}</h2></div><div class="news-list">${list.map(item).join("")}</div></section>
+${seriesFirstReadBlock(s.id, list)}  <section class="section"><div class="section__head"><h2 class="section__title"><span class="dot"></span>系列文章 · ${list.length}</h2></div><div class="news-list">${list.map(item).join("")}</div></section>
 </main>
-${footerNav()}
+${footerNav(cat ? cat.name : "")}
 </div></body></html>
 `;
   fs.writeFileSync(
@@ -120,21 +207,20 @@ ${footerNav()}
   const url = `${SITE}/about.html`;
   const body = `<body><div class="app"><main class="main">
   <a class="artpage__back" href="/">‹ 返回盛世普首页</a>
-  <h1 class="arttitle">关于盛世普与内容原则</h1>
+  <h1 class="arttitle">关于盛世普</h1>
   <div class="abody">
-  <p>盛世普（shengsipu.com）是移动端资讯与攻略门户。网站围绕个人与家庭的「钱与生活」，把散落各处的官方渠道、规则与避坑方法整理成一篇篇可执行的图文攻略。</p>
-  <h3>栏目</h3>
-  <ul>${categories.map((c) => `<li><a href="/c/${c.id}.html">${esc(c.name)}</a>：${esc(c.tagline)}</li>`).join("")}</ul>
-  <h3>内容原则</h3>
-  <ul>
-    <li>不写「日入 XXX」「稳赚不赔」等无法核实的承诺。</li>
-    <li>投资、保险类内容不构成投资建议或投保建议，决策请以官方材料与持牌机构意见为准。</li>
-    <li>涉及平台规则、补贴、优惠的事实，优先引用官方帮助页或政府公开文件，并注明取用日期。</li>
-  </ul>
-  <h3>推广与广告标注</h3>
-  <p>如文中放置联盟或推广链接，将明确标注为广告/推广。（站长补充具体标注方式）</p>
-  <h3>联系方式</h3>
-  <p>待站长补充。</p>
+  <p><strong>消除信息差，让每个人都能过上更有品质的生活。</strong></p>
+  <p>盛世普（shengsipu.com）是移动端资讯与攻略门户，围绕个人与家庭的「钱与生活」，把散落各处的官方渠道、规则与避坑方法整理成一篇篇可执行的图文攻略。</p>
+  <p>网站按「收入」和「支出」两条线组织内容，再按金额大小分成四类。每一类回答一个问题：怎么多挣一点、怎么少花一点、怎么让钱长期增值、怎么避免一次大损失。</p>
+  <h3>四大分类</h3>
+  <ul>${categories
+    .map(
+      (c) =>
+        `<li><a href="/c/${c.id}.html">${esc(c.name)}</a>（${esc(c.tagline)}）：${esc(
+          CATEGORY_PURPOSE[c.name] || c.desc || ""
+        )}</li>`
+    )
+    .join("")}</ul>
   <p>当前站内原创攻略约 ${N} 篇（生成时统计）。</p>
   </div>
 </main>
@@ -143,7 +229,7 @@ ${footerNav()}
 `;
   fs.writeFileSync(
     path.join(SITE_DIR, "about.html"),
-    catalogHead("关于盛世普与内容原则", "盛世普内容原则、栏目说明与联系方式。", url) + "\n" + body
+    catalogHead("关于盛世普", "盛世普是什么：四大分类与更新方式。", url) + "\n" + body
   );
   extraUrls.push(url);
 }

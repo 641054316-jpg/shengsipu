@@ -170,11 +170,9 @@
       }
     });
 
-    // 列表卡片上的小计数
-    document.querySelectorAll('[data-art-stats="' + id + '"]').forEach(function (el) {
-      el.hidden = !hasCount;
-      el.textContent = hasCount ? "👍 " + fmt(s.l) + " · 👀 " + fmt(s.v) : "";
-    });
+    // 列表卡片上的计数不展示（站长要求）。
+    // data-art-stats 元素仍保留：init/repaintAll 靠它收集 id 去取数，
+    // 热度排序与「热门」角标依赖这份缓存，所以只停掉文字输出，不删元素。
   }
 
   /* ---------- 事件 ---------- */

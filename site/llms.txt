@@ -4,30 +4,55 @@
 
 盛世普是移动端资讯与攻略门户，围绕个人与家庭的「钱与生活」，把散落各处的
 官方渠道、规则与避坑方法整理成可执行的图文攻略。内容为原创撰写，只引用
-平台官方入口，按「分类 → 系列 → 文章」三级组织，各系列每日更新一篇。
+平台官方入口，按「分类 → 系列 → 文章」三级组织。
 
 ## 四大分类与系列
 
-- 赚小钱（副业与零散收入）：官方任务中心、AI 数据众包、同城众包配送、
-  日结与短期工、内容创作变现、APP 网赚与辨别
-- 省小钱（返利与优惠）：电商返利（一淘、京东联盟、多多进宝、价保中心、
-  云闪付等平台官方返利通道的完整用法）
-- 赚大钱（长期理财与自我增值）：红利低波指数、理财知识、资产配置、投资自己
-- 省大钱（风险兜底与健康防线）：保险配置、养生与作息、锻炼健身、
-  有害习惯与食品
+站点按「收入」和「支出」两条线组织内容，再按金额大小分成四类。
+每一类回答一个问题：怎么多挣一点、怎么少花一点、怎么让钱长期增值、怎么避免一次大损失。
+分类下面再按主题分成系列，系列目录见后文。
 
-## 内容原则
+- 赚小钱（副业与零散收入）：想用已有能力和时间，多一份可落地的额外收入，并先看靠不靠谱。
+  栏目目录: https://shengsipu.com/c/earn-small.html
+- 省小钱（返利、比价与优惠）：帮助日常消费中的人，在同样的花费上少付钱。
+  栏目目录: https://shengsipu.com/c/save-small.html
+  起步路线: https://shengsipu.com/routes/save-small-start.html
+- 赚大钱（长期理财与自我增值）：帮助开始打理长期财务的人，把时间和钱放到能够持续积累的地方。
+  栏目目录: https://shengsipu.com/c/earn-big.html
+- 省大钱（风险兜底与健康防线）：帮助家庭守住已有积蓄，避免一次大的风险或健康损失把多年积累吃掉。
+  栏目目录: https://shengsipu.com/c/save-big.html
 
-- 只写官方渠道：入口只给平台官方 App 与官网，不确定的一律写
-  「应用商店搜索官方应用」，不提供第三方跳转与推广链接。
-- 收益预期管理：写收益量级与成本，不写「日入 XXX」；
-  先交钱、刷单、拉人头一律定性为骗局。
-- 专业边界：投资内容不构成投资建议；健康内容不构成医疗建议，
-  重要决策以官方文件与医生意见为准。
+## 目录与说明页
+
+- 赚小钱栏目目录: https://shengsipu.com/c/earn-small.html
+- 省小钱栏目目录: https://shengsipu.com/c/save-small.html
+- 赚大钱栏目目录: https://shengsipu.com/c/earn-big.html
+- 省大钱栏目目录: https://shengsipu.com/c/save-big.html
+- 省小钱起步路线: https://shengsipu.com/routes/save-small-start.html
+- 关于盛世普: https://shengsipu.com/about.html
+
+## 系列页
+
+- 日结与短期工: https://shengsipu.com/s/dayjob.html
+- AI 数据众包: https://shengsipu.com/s/ai.html
+- 同城众包配送: https://shengsipu.com/s/rider.html
+- 内容创作变现: https://shengsipu.com/s/content.html
+- APP 网赚与辨别: https://shengsipu.com/s/money-app.html
+- 官方任务中心: https://shengsipu.com/s/task.html
+- 电商返利: https://shengsipu.com/s/cashback.html
+- 红利低波指数: https://shengsipu.com/s/dividend.html
+- 理财知识: https://shengsipu.com/s/finance-basics.html
+- 资产配置: https://shengsipu.com/s/allocation.html
+- 投资自己: https://shengsipu.com/s/self-invest.html
+- 保险配置: https://shengsipu.com/s/insurance.html
+- 养生与作息: https://shengsipu.com/s/wellness.html
+- 锻炼健身: https://shengsipu.com/s/fitness.html
+- 有害习惯与食品: https://shengsipu.com/s/harmful.html
 
 ## 引用信息
 
 - 首页: https://shengsipu.com/
-- 结构: 分类（4）→ 系列（15）→ 文章（110+，持续更新）
-- 更新频率: 每个系列每日更新一篇
+- 结构: 分类（4）→ 系列（15）→ 文章（135 篇，其中 134 篇归入 15 个系列，
+  1 篇列在赚小钱栏目的「其他攻略」中）
+- 站点地图: https://shengsipu.com/sitemap.xml
 - 站点语言: 简体中文（zh-CN）

@@ -22,7 +22,7 @@ window.SITES_DATA = {
       id: "earn-small",
       name: "赚小钱",
       tagline: "副业 · 零散收入",
-      desc: "用已有能力换现金流：接单、出闲置、内容变现。目标是先跑通一次完整收入闭环。",
+      desc: "想用已有能力和时间，多一份可落地的额外收入，并先看靠不靠谱。",
       color: "#c9701a",
       sites: [
         { name: "闲鱼", url: "https://www.goofish.com", desc: "出闲置、接小单、做代拍", hot: true },

@@ -139,7 +139,6 @@
     artId: null,
     seriesId: null,
     tag: null,
-    sitesOpen: false,
     tagsOpen: false,
     newsTab: "guide",
     fav: readJSON(KEY_FAV, []),
@@ -450,13 +449,13 @@
     else if (isNewArticle(a)) badge = '<span class="art__badge art__badge--new">新发布</span>';
     return '' +
       '<a class="art" href="/a/' + esc(a.id) + '.html">' +
-        '<div class="art__cover"><img src="' + esc(a.cover) + '" alt="" loading="lazy">' + badge + '</div>' +
         '<div class="art__body">' +
           '<div class="art__meta">' +
             '<span class="news__cat">' + esc(a.cat) + '</span>' +
             '<span>' + esc(a.date) + '</span>' +
             '<span>·</span>' +
             '<span>' + esc(a.read || "") + '</span>' +
+            badge +
           '</div>' +
           '<h3 class="art__title">' + esc(a.title) + '</h3>' +
           '<p class="art__excerpt">' + esc(a.excerpt) + '</p>' +
@@ -465,7 +464,8 @@
             : "") + (a.tags || []).map(function (t) {
             return '<span>' + esc(t) + '</span>';
           }).join("") + '</div>' +
-          '<div class="art__stats" data-art-stats="' + esc(a.id) + '"></div>' +
+          // 列表不展示浏览数与点赞数；这个占位只作为热度排序取数据的锚点
+          '<div class="art__stats" data-art-stats="' + esc(a.id) + '" hidden></div>' +
         '</div>' +
       '</a>';
   }
@@ -500,6 +500,16 @@
       '</div>';
   }
 
+  // 首页首屏：对四类需求都成立的一句话（愿景移入关于页）
+  function heroBlock() {
+    return '' +
+      '<div class="vision">' +
+        '<div class="vision__label">个人与家庭的钱与生活</div>' +
+        '<p class="vision__text">多挣一点、少花一点、让钱慢慢增值、避免一次大损失。</p>' +
+        '<p class="vision__hint">按你现在想解决的事，进入下面的分类。</p>' +
+      '</div>';
+  }
+
   function visionBlock() {
     if (!SITES.vision) return "";
     return '' +
@@ -509,16 +519,75 @@
       '</div>';
   }
 
-  // 四大分类的入口卡片：名称 + 副标题 + 站点数（一行 4 列）
+  // 四大分类每类回答的一个问题：首页卡片直接写出来，让人一眼知道该进哪一类
+  var CAT_QUESTION = {
+    "赚小钱": "怎么多挣一点",
+    "省小钱": "怎么少花一点",
+    "赚大钱": "怎么让钱长期增值",
+    "省大钱": "怎么避免一次大损失"
+  };
+
+  // 各类的阅读顺序：只用已有文章，不新写内容；与静态栏目页 tools/build-pages.mjs 保持一致
+  var READING_ORDER = {
+    "赚小钱": [
+      { id: "wzl-fraud", note: "先排除骗局：先交钱的都是骗局" },
+      { id: "rijie-duanqigong", note: "看一篇有来源的经验：别人怎么找活、拿了多少" },
+      { id: "rijie-pit", note: "接活前核对押金、扣证、阴阳价" }
+    ],
+    "省小钱": [
+      { id: "yitao", note: "从最常见的淘宝返利开始" },
+      { id: "price-protect", note: "买完降价可以退差价" }
+    ],
+    "赚大钱": [
+      { id: "fin-compound", note: "先理解复利，再谈收益" },
+      { id: "alloc-four", note: "把家里的钱分成四笔" }
+    ],
+    "省大钱": [
+      { id: "ins-order", note: "保险先买对顺序，再谈买什么" },
+      { id: "harm-label", note: "三秒看懂配料表" }
+    ]
+  };
+
+  // 栏目页的「先读这几篇」：链到已有文章，附一句为什么先读它
+  function readingOrderBlock(catName) {
+    var plan = READING_ORDER[catName];
+    if (!plan || !plan.length) return "";
+    var rows = plan.map(function (p) {
+      var a = articleById(p.id);
+      if (!a) return "";
+      return '<li><a href="#/article/' + esc(a.id) + '">' + esc(a.title) + '</a>：' + esc(p.note) + '</li>';
+    }).filter(Boolean).join("");
+    if (!rows) return "";
+    return '<section class="section">' +
+      sectionHead("先读这几篇") +
+      '<ol class="readorder">' + rows + '</ol>' +
+    '</section>';
+  }
+
+  // 四大分类入口：2×2 大卡片，名称 + 它回答的问题 + 定位
   function catCards() {
     return '<div class="catgrid">' + SITES.categories.map(function (c) {
       return '' +
-        '<a class="catcard" href="/c/' + esc(c.id) + '.html" style="--cat-color:' + esc(c.color || "#2b6ef5") + '">' +
+        '<a class="catcard" href="/c/' + esc(c.id) + '.html" style="--cat-color:' + esc(c.color || "#b8201a") + '">' +
           '<span class="catcard__bar"></span>' +
           '<span class="catcard__name">' + esc(c.name) + '</span>' +
+          '<span class="catcard__q">' + esc(CAT_QUESTION[c.name] || "") + '</span>' +
           '<span class="catcard__tag">' + esc(c.tagline || "") + '</span>' +
         '</a>';
     }).join("") + '</div>';
+  }
+
+  // 起步路线：目前只有省小钱起步；赚小钱起步还没做，做好之前不放它的入口
+  function routeBlock() {
+    return '<section class="section">' +
+      sectionHead("起步路线") +
+      '<div class="routelist">' +
+        '<a class="route" href="/routes/save-small-start.html">' +
+          '<span class="route__name">省小钱起步</span>' +
+          '<span class="route__desc">先从返利、比价和优惠券入手，把日常开销里的官方优惠用上。</span>' +
+        '</a>' +
+      '</div>' +
+    '</section>';
   }
 
   /* ---------------- 视图 ---------------- */
@@ -531,7 +600,8 @@
     var featured = featuredArticles(10);
     var html = "";
 
-    html += visionBlock();
+    // 首屏：对四类需求都成立的一句话（愿景移到关于页）
+    html += heroBlock();
 
     html += '<section class="section">' +
       sectionHead("四大分类") +
@@ -549,19 +619,17 @@
         sectionHead("编辑推荐") +
         '<div class="pick-list">' + picks.map(function (o) {
           return '<a class="pick" href="/a/' + esc(o.article.id) + '.html">' +
-            '<div class="pick__cover"><img src="' + esc(o.article.cover) + '" alt="" loading="lazy"></div>' +
             '<div class="pick__body">' +
-              '<div class="pick__meta">' +
-                '<span class="news__cat">' + esc(o.article.cat) + '</span>' +
-                '<span>' + esc(o.article.date) + '</span>' +
-              '</div>' +
+              '<span class="pick__cat">' + esc(o.article.cat) + '</span>' +
               '<h3 class="pick__title">' + esc(o.article.title) + '</h3>' +
-              (o.note ? '<p class="pick__note">' + esc(o.note) + '</p>' : "") +
             '</div>' +
           '</a>';
         }).join("") + '</div>' +
       '</section>';
     }
+
+    // 起步路线：目前只有省小钱起步
+    html += routeBlock();
 
     if (featured.length) {
       html += '<section class="section">' +
@@ -638,7 +706,6 @@
       var catNews = sortedNews((NEWS.items || []).filter(function (n) {
         return n.cat === cat.name;
       }));
-      var siteList = cat.sites || [];
       var html = '' +
         '<a class="artpage__back" href="#/cats">‹ 返回分类</a>' +
         '<div class="cathead" style="--cat-color:' + esc(cat.color || "#2b6ef5") + '">' +
@@ -647,21 +714,8 @@
           '<p class="cathead__desc">' + esc(cat.desc || "") + '</p>' +
         '</div>';
 
-      // 收录站点：默认只显示一行（4 个），可展开全部
-      if (siteList.length) {
-        var showAll = !!state.sitesOpen;
-        var shownSites = showAll ? siteList : siteList.slice(0, 4);
-        html += '<section class="section">' +
-          sectionHead('收录站点 · ' + siteList.length) +
-          '<div class="tiles">' + shownSites.map(function (s) {
-            return siteTile({ name: s.name, url: s.url });
-          }).join("") + '</div>' +
-          (siteList.length > 4
-            ? '<button class="more-toggle" type="button" data-action="toggle-sites">' +
-              (showAll ? '收起' : '展开全部 ' + siteList.length + ' 个') + ' ›</button>'
-            : "") +
-        '</section>';
-      }
+      // 阅读顺序：这一类的读者先看哪几篇（只用已有文章）
+      html += readingOrderBlock(cat.name);
 
       if (tags.length) {
         html += '<section class="section">' +
@@ -700,10 +754,21 @@
 
         if (loose.length) {
           html += '<section class="section">' +
-            sectionHead('其他攻略 · ' + loose.length) +
+            sectionHead('其他攻略 · ' + loose.length, null, null) +
+            '<p class="section__note">下面这' + (loose.length > 1 ? '几篇' : '一篇') + '单独成篇，暂不归入任何系列。</p>' +
             '<div class="art-list">' + loose.slice(0, 8).map(articleCard).join("") + '</div>' +
           '</section>';
         }
+      }
+
+      // 省小钱有起步路线页；赚小钱起步还没做，做好之前不放它的入口
+      if (cat.id === "save-small") {
+        html += '<section class="section">' +
+          '<a class="route" href="/routes/save-small-start.html">' +
+            '<span class="route__name">省小钱起步路线</span>' +
+            '<span class="route__desc">从最常见的返利和比价开始，一步步把省钱的通道用上。</span>' +
+          '</a>' +
+        '</section>';
       }
 
       if (catNews.length) {
@@ -903,7 +968,6 @@
     return '' +
       '<div class="artpage" data-page-article="' + esc(a.id) + '">' +
         '<a class="artpage__back" href="#/articles">‹ 返回攻略列表</a>' +
-        '<div class="artcover"><img src="' + esc(a.cover) + '" alt=""></div>' +
         '<h1 class="arttitle">' + esc(a.title) + '</h1>' +
         '<div class="artmeta">' +
           '<span class="news__cat">' + esc(a.cat) + '</span>' +
@@ -963,7 +1027,8 @@
   /* ---------------- 顶栏分类条 ---------------- */
 
   function renderChips() {
-    var show = state.route === "home" || state.route === "cats" ||
+    // 首页已有四大分类卡片，顶部再放分类条会重复；分类浏览交给「分类」页
+    var show = state.route === "cats" ||
       state.route === "news" || state.route === "articles" || state.route === "series";
     if (!show) {
       els.chips.hidden = true;
@@ -1186,11 +1251,6 @@
     var action = e.target.closest("[data-action]");
     if (action) {
       var kind = action.dataset.action;
-      if (kind === "toggle-sites") {
-        state.sitesOpen = !state.sitesOpen;
-        renderKeepScroll();
-        return;
-      }
       if (kind === "toggle-tags") {
         state.tagsOpen = !state.tagsOpen;
         renderKeepScroll();

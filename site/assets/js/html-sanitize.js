@@ -303,7 +303,11 @@
     if (tag.name === "a") {
       href = safeHref(tag.attrs.href || "");
       if (!href) return "";
-      return "<a href=\"" + escAttr(href) + "\" rel=\"noopener noreferrer\">";
+      // 只放行 target="_blank" 这一种取值；其它 target（如 _self、自定义窗口名）一律丢弃。
+      // 配合 rel="noopener noreferrer"，新标签页无法通过 window.opener 影响本站页面。
+      var tg = String(tag.attrs.target || "").toLowerCase();
+      var targetAttr = tg === "_blank" ? " target=\"_blank\"" : "";
+      return "<a href=\"" + escAttr(href) + "\"" + targetAttr + " rel=\"noopener noreferrer\">";
     }
     if (tag.name === "img") {
       src = safeAssetUrl(tag.attrs.src || "");

@@ -122,13 +122,27 @@ function build(siteDir) {
     return out.slice(0, 3);
   }
 
-  function footerNav() {
+  // catName 为空时不加「返回本栏目」；有值时把它放最前，便于从文章回到所属分类
+  function footerNav(catName) {
+    const current = catName ? categories.find((c) => c.name === catName) : null;
+    const back = current
+      ? `<a href="/c/${esc(current.id)}.html">‹ 返回${esc(current.name)}栏目</a> · `
+      : "";
     const cats = categories.map((c) => `<a href="/c/${c.id}.html">${esc(c.name)}</a>`).join(" · ");
     return `<footer class="site-footer">
-  <p><a href="/">首页</a> · ${cats} · <a href="/about.html">关于与内容原则</a> · <a href="/routes/save-small-start.html">省小钱起步</a></p>
+  <p>${back}<a href="/">首页</a> · ${cats} · <a href="/routes/save-small-start.html">省小钱起步</a></p>
   <p>© 2026 ${esc(siteName)} · ${esc(siteDomain)} · 消除信息差，过有品质的生活</p>
   ${icp ? `<p><a href="https://beian.miit.gov.cn/" target="_blank" rel="nofollow noopener">${esc(icp)}</a></p>` : ""}
 </footer>`;
+  }
+
+  // 连续重复的同名 <h3> 合并成一个（正文里出现过两次「来源」）
+  function collapseDuplicateHeadings(html) {
+    let out = html;
+    let guard = 0;
+    const re = /<h3>([^<]+)<\/h3>\s*<h3>\1<\/h3>/g;
+    while (re.test(out) && guard++ < 20) out = out.replace(re, "<h3>$1</h3>");
+    return out;
   }
 
   function catalogHead(title, desc, url) {
@@ -172,7 +186,7 @@ function build(siteDir) {
     const seriesLink = series
       ? `<a class="serlink" style="color:${esc(series.color || "#12a594")}" href="/s/${esc(series.id)}.html">所属系列：${esc(series.name)} ›</a>`
       : "";
-    const bodyHtml = sanitize(article.bodyHtml || "");
+    const bodyHtml = collapseDuplicateHeadings(sanitize(article.bodyHtml || ""));
     const robots = preview ? "noindex,nofollow" : "index,follow";
     const votesLine = preview ? "" : `\n<script defer src="${votesJs}"></script>`;
 
@@ -220,11 +234,10 @@ function build(siteDir) {
 <main class="main">
   <div class="artpage" data-page-article="${esc(article.id)}">
     <a class="artpage__back" href="/">‹ 返回盛世普首页</a>
-    <div class="artcover"><img src="/${esc(article.cover)}" alt="${esc(article.title)}"></div>
     <h1 class="arttitle">${esc(article.title)}</h1>
     <div class="artmeta">
       <span class="news__cat">${esc(article.cat)}</span>
-      <span>${esc(article.date)}</span><span>·</span><span>${esc(article.read || "3 分钟")}</span>
+      <span>${esc(normDate(article.date))}</span><span>·</span><span>${esc(article.read || "3 分钟")}</span>
     </div>
     ${tags ? `<div class="art__tags">${tags}</div>` : ""}
     ${seriesLink}
@@ -252,7 +265,7 @@ function build(siteDir) {
     ${series ? `<p class="artpage__series"><a href="/s/${esc(series.id)}.html">查看系列目录：${esc(series.name)} ›</a></p>` : ""}
   </div>
 </main>
-${footerNav()}
+${footerNav(article.cat)}
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </div>
 </body>

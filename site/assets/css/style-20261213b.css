@@ -464,12 +464,21 @@ button {
   letter-spacing: 0.3px;
 }
 
+/* 首屏第二行：告诉来的人下一步做什么 */
+.vision__hint {
+  position: relative;
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+  opacity: 0.86;
+}
+
 /* ---------- 四大分类卡片 ---------- */
 
 .catgrid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
 }
 
 .catcard {
@@ -477,11 +486,11 @@ button {
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
   background: var(--surface);
   border-radius: var(--radius);
   box-shadow: var(--shadow-sm);
-  padding: 12px 9px 11px 11px;
+  padding: 13px 13px 12px 15px;
   transition: transform 0.12s ease;
 }
 
@@ -492,18 +501,26 @@ button {
 .catcard__bar {
   position: absolute;
   left: 0;
-  top: 11px;
-  bottom: 11px;
+  top: 12px;
+  bottom: 12px;
   width: 3px;
   border-radius: 0 3px 3px 0;
   background: var(--cat-color, var(--accent));
 }
 
 .catcard__name {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 650;
   letter-spacing: 0.2px;
   white-space: nowrap;
+}
+
+/* 这一类回答的问题：让人一眼知道自己该不该进 */
+.catcard__q {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text);
+  opacity: 0.82;
 }
 
 .catcard__tag {
@@ -701,6 +718,41 @@ button {
   gap: 10px;
 }
 
+/* 栏目页的「先读这几篇」：带序号的阅读顺序 */
+.readorder {
+  margin: 0;
+  padding: 0 0 0 1.3em;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.readorder li {
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--muted);
+}
+
+.readorder li a {
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.readorder li::marker {
+  color: var(--gold);
+  font-weight: 700;
+}
+
+/* 栏目内的补充说明：一句小字，解释这一组内容的归属 */
+.section__note {
+  margin: -4px 0 10px;
+  font-size: 12.2px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
 .news {
   display: block;
   background: var(--surface);
@@ -757,27 +809,17 @@ button {
   background: var(--surface);
   border-radius: var(--radius);
   box-shadow: var(--shadow-sm);
-  padding: 10px;
-}
-
-.art__cover {
-  width: 104px;
-  height: 78px;
-  flex: 0 0 auto;
-  border-radius: 10px;
-  overflow: hidden;
-  position: relative;
+  padding: 12px 14px;
 }
 
 /* 相对热度标签：基于真实数据（新发布 / 热门 / 编辑推荐） */
 .art__badge {
-  position: absolute;
-  top: 0;
-  left: 0;
+  margin-left: auto;
+  flex: 0 0 auto;
   font-size: 10px;
   line-height: 1;
   padding: 3px 6px;
-  border-radius: 10px 0 8px 0;
+  border-radius: 999px;
   font-weight: 600;
   color: #fff;
 }
@@ -793,14 +835,6 @@ button {
 
 .art__badge--pick {
   background: linear-gradient(135deg, #8d120c, #c8271e);
-}
-
-.art__cover img,
-.artcover img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
 }
 
 .art__body {
@@ -879,21 +913,6 @@ button {
   border-left: 3px solid var(--gold);
 }
 
-.pick__cover {
-  width: 78px;
-  height: 78px;
-  flex: 0 0 auto;
-  border-radius: 10px;
-  overflow: hidden;
-}
-
-.pick__cover img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
 .pick__body {
   flex: 1 1 auto;
   min-width: 0;
@@ -908,6 +927,18 @@ button {
   gap: 6px;
   font-size: 11px;
   color: var(--faint);
+}
+
+/* 去掉封面后，分类标签挪到标题上方，一条推荐只占两三行 */
+.pick__cat {
+  align-self: flex-start;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--gold-ink);
+  background: var(--gold-soft);
+  border-radius: 5px;
+  padding: 1px 6px;
+  line-height: 1.5;
 }
 
 .pick__title {
@@ -930,6 +961,40 @@ button {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+}
+
+/* ---------- 起步路线 ---------- */
+
+.routelist {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.route {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: var(--surface);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  padding: 12px 14px;
+  border-left: 3px solid var(--gold);
+}
+
+.route:active {
+  background: var(--surface-2);
+}
+
+.route__name {
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.route__desc {
+  font-size: 11.8px;
+  color: var(--muted);
+  line-height: 1.55;
 }
 
 .serlink {
@@ -1008,13 +1073,6 @@ button {
 
 .vote__btn.has-count .vote__n:not(:empty) {
   margin-left: 4px;
-}
-
-.artcover {
-  height: 172px;
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-  box-shadow: var(--shadow-sm);
 }
 
 .arttitle {
