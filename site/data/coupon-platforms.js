@@ -64,8 +64,8 @@ window.COUPON_PLATFORMS = {
     },
     {
       name: "唯品会",
-      icon: "assets/img/platforms/vip.ico",
-      go: "https://t.vip.com/dICfyZS4Oj8?",
+      icon: "assets/img/platforms/vip.jpg",
+      go: "https://t.vip.com/073tvj",
       app: "vipshop://",
       m: "https://m.vip.com"
     },
