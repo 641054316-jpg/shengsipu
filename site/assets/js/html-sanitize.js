@@ -16,7 +16,9 @@
     strong: 1, em: 1, b: 1, i: 1,
     a: 1, br: 1, blockquote: 1,
     div: 1, span: 1,
-    img: 1, video: 1, source: 1, button: 1
+    img: 1, video: 1, source: 1, button: 1,
+    // 对照表：纯结构标签，属性只保留 colspan / rowspan 且必须是 1-20 的整数
+    table: 1, thead: 1, tbody: 1, tr: 1, th: 1, td: 1
   };
 
   var CLASS_OK = {
@@ -338,6 +340,15 @@
       cls = filterClass(tag.name, tag.attrs["class"] || "");
       if (!cls) return "";
       return "<" + tag.name + " class=\"" + escAttr(cls) + "\">";
+    }
+    if (tag.name === "th" || tag.name === "td") {
+      // 只放行合并单元格，且必须是 1-20 的整数，其它属性一律不输出
+      var span = "";
+      var cs = parseInt(tag.attrs.colspan, 10);
+      var rs = parseInt(tag.attrs.rowspan, 10);
+      if (cs > 1 && cs <= 20) span += " colspan=\"" + cs + "\"";
+      if (rs > 1 && rs <= 20) span += " rowspan=\"" + rs + "\"";
+      return "<" + tag.name + span + ">";
     }
     if (!ALLOWED[tag.name]) return "";
     return "<" + tag.name + ">";
