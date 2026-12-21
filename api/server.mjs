@@ -230,6 +230,10 @@ function cacheHeader(ext, rel) {
   // 图片字体这类不常变的资源给短缓存。
   if (ext === ".html" || rel.startsWith("/data/")) return "no-cache";
   if (ext === ".js" || ext === ".mjs" || ext === ".css") return "no-cache";
+  // txt / xml / webmanifest 同样每次发文都会变（llms.txt、sitemap.xml、
+  // manifest.webmanifest 里都带篇文章数），而 CDN 会把 max-age 放大到 30 天，
+  // 造成「部署了但 CDN 还返回旧数字」。这几个一律要求回源校验。
+  if (ext === ".txt" || ext === ".xml" || ext === ".webmanifest") return "no-cache";
   return "public, max-age=600";
 }
 
