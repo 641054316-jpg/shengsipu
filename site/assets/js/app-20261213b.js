@@ -146,6 +146,8 @@
     tag: null,
     tagsOpen: false,
     newsTab: "guide",
+    // 查商品优惠当前选中的平台。京东已调通，其余等逐个接通后再放开。
+    convPlatform: "jd",
     fav: readJSON(KEY_FAV, []),
     theme: localStorage.getItem(KEY_THEME) || "auto"
   };
@@ -989,12 +991,43 @@
     '</button>';
   }
 
-  function converterOptions() {
-    return (COUPON.converters || []).map(function (c) {
-      return '<option value="' + esc(c.id) + '"' + (c.ready ? "" : ' disabled') + '>' +
-        esc(c.name) + (c.ready ? "" : "（即将支持）") +
-      '</option>';
-    }).join("");
+  // 平台 tab：京东已接通，其余按 data/coupon-platforms.js 里的 ready 决定是否可点。
+  // 没调通的置灰并标「即将支持」，调通一个就把 ready 改成 true，代码不用动。
+  function convTabs() {
+    var list = COUPON.converters || [];
+    if (!list.length) return "";
+    // 选中的平台必须在可用列表里，否则回落到第一个可用平台
+    var ready = list.filter(function (c) { return c.ready; });
+    if (!ready.some(function (c) { return c.id === state.convPlatform; })) {
+      state.convPlatform = ready.length ? ready[0].id : "";
+    }
+
+    return '<div class="convtabs">' + list.map(function (c) {
+      var active = c.id === state.convPlatform;
+      return '<button class="convtab' + (active ? " is-active" : "") +
+        (c.ready ? "" : " is-off") + '" type="button"' +
+        // 注意：这里不能用 data-platform —— 页面上方「常逛的平台」图标也用这个属性，
+        // 那个处理器在前，会先把点击吃掉，导致 tab 点了没反应。
+        ' data-action="conv-platform" data-convplatform="' + esc(c.id) + '"' +
+        (c.ready ? "" : ' aria-disabled="true"') + '>' +
+        esc(c.name) +
+        (c.ready ? "" : '<span class="convtab__soon">即将支持</span>') +
+      '</button>';
+    }).join("") + '</div>';
+  }
+
+  // 输入框文案随平台变化：各平台能接受的东西不一样，提示要跟着说清楚。
+  // 目前只有京东接通，其余平台走不到这里（tab 置灰点不动）。
+  function convInputLabel() {
+    if (state.convPlatform === "jd") return "商品名 / 商品链接 / 商品编号";
+    return "商品名 / 商品链接";
+  }
+
+  function convPlaceholder() {
+    if (state.convPlatform === "jd") {
+      return "例如：羽绒服、洗衣液，或 https://item.jd.com/100012043978.html";
+    }
+    return "例如：商品名或商品链接";
   }
 
   function renderCoupon() {
@@ -1011,7 +1044,7 @@
     var html = '<div class="couphead">' +
       '<h1 class="couptitle">找优惠券</h1>' +
       '<p class="coupdesc">' + (convOn
-        ? "把商品链接或口令粘到下面，帮你查查这件商品有没有隐藏优惠券。很多券不摆在商品页上，领了再下单能省一笔。"
+        ? "输入商品名、商品链接或商品编号，帮你查查这件商品有没有隐藏优惠券。很多券不摆在商品页上，领了再下单能省一笔。"
         : "各购物网站入口接入了优惠券的聚合入口，点击即可快速打开 App 到达对应领券页面。") +
       '</p>' +
     '</div>';
@@ -1025,18 +1058,15 @@
     // 转换器未开放时到此为止
     if (!convOn) return html;
 
-    // 二、推广转换器
+    // 二、查商品优惠：先选平台（tab），再输入商品名 / 链接 / 编号
     html += '<section class="section">' +
-      sectionHead("查隐藏优惠券") +
+      sectionHead("查商品优惠") +
+      convTabs() +
       '<div class="conv">' +
-        '<div class="conv__row">' +
-          '<label class="conv__label" for="convPlatform">平台</label>' +
-          '<select class="conv__select" id="convPlatform">' + converterOptions() + '</select>' +
-        '</div>' +
-        '<label class="conv__label" for="convInput">商品链接或口令</label>' +
+        '<label class="conv__label" for="convInput">' + esc(convInputLabel()) + '</label>' +
         '<textarea class="conv__input" id="convInput" rows="3" ' +
-          'placeholder="粘贴商品链接，或复制来的宝贝口令"></textarea>' +
-        '<button class="conv__submit" type="button" data-action="convert">找优惠券</button>' +
+          'placeholder="' + esc(convPlaceholder()) + '"></textarea>' +
+        '<button class="conv__submit" type="button" data-action="convert">查优惠</button>' +
         '<div class="conv__result" id="convResult" hidden></div>' +
       '</div>' +
     '</section>';
@@ -1044,62 +1074,255 @@
     return html;
   }
 
-  // 转换器：调服务端接口，密钥只在服务端。
-  // 接口没接通时如实说没接通，不返回假数据。
+  /* ---------------- 查商品优惠：渲染小工具 ---------------- */
+
+  // 金额：整数不带小数，有角分才显示两位，避免出现「559.00」
+  function yuan(n) {
+    if (n === null || n === undefined || !isFinite(n)) return "";
+    return String(Math.round(Number(n) * 100) / 100);
+  }
+
+  // 转换器：读者输入商品名 / 商品链接 / 商品编号，直接出结果卡片
+  // （商品图 + 标题 + 优惠券 + 价格），点卡片才现算推广链接跳走。
+  // 密钥全程在服务端，浏览器只拿到 /api/promo/... 这样的站内地址。
+  function searchCard(it) {
+    var hasCoupon = !!(it.coupon && Number(it.coupon.discount) > 0);
+    var couponText;
+    if (hasCoupon) {
+      couponText = Number(it.coupon.quota) > 0
+        ? "满" + yuan(it.coupon.quota) + "减" + yuan(it.coupon.discount)
+        : "立减" + yuan(it.coupon.discount);
+    } else {
+      couponText = "暂无优惠券";
+    }
+
+    // 有券就显示券后价，没券就显示原价；价格缺失则整行不显示
+    var showPrice = hasCoupon && it.couponPrice != null ? it.couponPrice : it.price;
+    var origPrice = hasCoupon && it.price != null && showPrice !== it.price ? it.price : null;
+    var hasPrice = showPrice !== null && showPrice !== undefined && isFinite(showPrice);
+
+    var img = it.image
+      ? '<img class="feat__img" src="' + esc(it.image) + '" alt="" loading="lazy" referrerpolicy="no-referrer">'
+      : '<span class="feat__img feat__img--none"></span>';
+
+    var sub = [];
+    if (it.shop) sub.push(esc(it.shop));
+    if (it.sales30d) {
+      sub.push("30天售 " + (it.sales30d >= 10000
+        ? Math.floor(it.sales30d / 10000) + "万+"
+        : it.sales30d));
+    }
+
+    // 复制按钮必须放在 <a> 外面：嵌在链接里点它会连带触发跳转。
+    return '<div class="feat-wrap">' +
+      '<a class="feat" href="' + esc(it.go) + '"' +
+          ' target="_blank" rel="noopener noreferrer nofollow">' +
+        img +
+        '<span class="feat__body">' +
+          '<span class="feat__title">' + esc(it.title) + '</span>' +
+          (hasPrice
+            ? '<span class="feat__meta">' +
+                '<span class="feat__price">¥' + esc(yuan(showPrice)) + '</span>' +
+                (origPrice ? '<span class="feat__orig">¥' + esc(yuan(origPrice)) + '</span>' : "") +
+              '</span>'
+            : "") +
+          '<span class="feat__coupon' + (hasCoupon ? "" : " is-none") + '">' + esc(couponText) + '</span>' +
+          (sub.length ? '<span class="feat__shop">' + sub.join(" · ") + '</span>' : "") +
+        '</span>' +
+      '</a>' +
+      '<span class="feat__actions">' +
+        '<button class="feat__copy" type="button" data-copylink="' + esc(it.sku) + '">复制链接</button>' +
+      '</span>' +
+    '</div>';
+  }
+
+  // 本站短链：/g/<code>。复制到剪贴板时要带域名的完整地址，
+  // 站内 <a> 跳转用相对路径即可。
+  function shortAbs(code) {
+    return location.origin + "/g/" + code;
+  }
+
+  // 「粘贴链接」这条路的结果卡。
+  // 链接在服务端已经转好；商品图/标题/券是从商品页解析出来的，
+  // 解析不到（比如链接落到活动页）就只给链接，不编造商品信息。
+  function linkCard(d) {
+    var p = d.product;
+    // 服务端给了 code 就用本站短链；没有（落活动页等）退回联盟长链
+    var jumpUrl = d.code ? "/g/" + d.code : (d.shortUrl || "");
+    var copyUrl = d.code ? shortAbs(d.code) : (d.shortUrl || "");
+    if (!p) {
+      return '<div class="convres__row">' +
+        '<span class="convres__k">链接</span>' +
+        '<span class="convres__v">' + esc(copyUrl) + '</span>' +
+        '<button class="convres__copy" type="button" data-copy="' + esc(copyUrl) + '">复制</button>' +
+      '</div>';
+    }
+
+    // coupons === null 表示「这条路径无法判断有没有券」，此时整块不显示，
+    // 不能写「暂无优惠券」——那是在替未知下结论，会误导读者。
+    var coupons = p.coupons;
+    var couponKnown = Array.isArray(coupons);
+    var hasCoupon = couponKnown && coupons.length > 0;
+    var couponText = hasCoupon
+      ? coupons.slice(0, 2).join(" / ") + (coupons.length > 2 ? " 等" : "")
+      : "";
+
+    var img = p.image
+      ? '<img class="feat__img" src="' + esc(p.image) + '" alt="" loading="lazy" referrerpolicy="no-referrer">'
+      : '<span class="feat__img feat__img--none"></span>';
+
+    var sub = [];
+    if (p.sku) sub.push("编号 " + esc(p.sku));
+    if (p.priceHidden) sub.push("价格需登录查看");
+
+    return '<div class="feat-wrap">' +
+      '<a class="feat" href="' + esc(jumpUrl) + '"' +
+          ' target="_blank" rel="noopener noreferrer nofollow">' +
+        img +
+        '<span class="feat__body">' +
+          '<span class="feat__title">' + esc(p.title) + '</span>' +
+          (couponKnown
+            ? '<span class="feat__coupon' + (hasCoupon ? "" : " is-none") + '">' +
+                esc(couponText || "暂无优惠券") + '</span>'
+            : "") +
+          (sub.length ? '<span class="feat__shop">' + sub.join(" · ") + '</span>' : "") +
+        '</span>' +
+      '</a>' +
+      '<span class="feat__actions">' +
+        '<button class="feat__copy" type="button" data-copy="' + esc(copyUrl) + '">复制链接</button>' +
+      '</span>' +
+    '</div>';
+  }
+
+  // 「贴的是京东主站链接，但没开通主站转链权限」时的卡片。
+  // 不再丢一句「功能没开通」了事：把商品本身显示出来（标题/主图/编号都能拿到），
+  // 然后告诉读者下一步做什么——去联盟后台生成一条链接，再贴回来。
+  function needLinkCard(d) {
+    var p = d.product || {};
+    var img = p.image
+      ? '<img class="feat__img" src="' + esc(p.image) + '" alt="" loading="lazy" referrerpolicy="no-referrer">'
+      : '<span class="feat__img feat__img--none"></span>';
+
+    var sub = [];
+    if (p.sku) sub.push("编号 " + esc(p.sku));
+    if (p.priceHidden) sub.push("价格需登录查看");
+
+    return '<div class="feat feat--static">' +
+        img +
+        '<span class="feat__body">' +
+          '<span class="feat__title">' + esc(p.title || "已找到这件商品") + '</span>' +
+          '<span class="feat__coupon is-none">暂时取不到优惠信息</span>' +
+          (sub.length ? '<span class="feat__shop">' + sub.join(" · ") + '</span>' : "") +
+        '</span>' +
+      '</div>' +
+      '<div class="conv__tip">' + esc(d.message || "") +
+        (p.url
+          ? '<a class="conv__tip-link" href="' + esc(p.url) + '" target="_blank" rel="noopener noreferrer">先在京东打开这件商品</a>'
+          : "") +
+      '</div>';
+  }
+
   function runConvert() {
     var input = document.getElementById("convInput");
-    var sel = document.getElementById("convPlatform");
     var box = document.getElementById("convResult");
     if (!input || !box) return;
 
     var text = (input.value || "").trim();
-    var platform = sel ? sel.value : "jd";
     box.hidden = false;
 
     if (!text) {
       box.className = "conv__result is-error";
-      box.textContent = "先把商品链接或口令粘贴进来。";
+      box.textContent = "先输入商品名、商品链接或商品编号。";
       return;
     }
 
     box.className = "conv__result is-loading";
-    box.textContent = "正在查优惠券…";
+    box.textContent = "正在查优惠…";
 
-    fetch("/api/promo/convert", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      credentials: "same-origin",
-      body: JSON.stringify({ platform: platform, input: text })
-    })
-      .then(function (r) {
-        return r.json().then(function (d) { return { ok: r.ok, data: d }; });
+    /*
+     * 分流规则（踩过的坑，别改回去）：
+     *   · 联盟推广链接（u.jd.com / union-click.jd.com）→ 交给转链接口。
+     *     这类链接接口本来就接受，能把任意商品换成带自己 siteId 的链接。
+     *   · 其它一切（商品名 / 京东主站链接 / 商品编号）→ 交给搜索接口。
+     *     主站链接以前被误判为「转链」输入，于是走了一条注定失败的路，
+     *     而同一件商品用商品名搜却能出来——用户看到的就是「贴标题行、贴链接不行」。
+     *     搜索接口内部会先把主站链接解析成商品名，再回索引里找同款。
+     */
+    var isPromoLink = /^https?:\/\/(u\.jd\.com|union-click\.jd\.com)\//i.test(text);
+    if (isPromoLink) {
+      fetch("/api/promo/convert", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ platform: state.convPlatform || "jd", input: text })
       })
-      .then(function (res) {
-        var d = res.data || {};
-        if (!res.ok || !d.ok) {
+        .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+        .then(function (res) {
+          var d = res.d || {};
+          if (!res.ok || !d.ok) {
+            // 京东主站链接能确认到商品，但转链需要联盟后台生成的链接。
+            // 这种情况把商品本身显示出来，并给出下一步，别只丢一句报错。
+            if (d.needPromoLink && d.product) {
+              box.className = "conv__result conv__result--list";
+              box.innerHTML = '<div class="feat-list">' + needLinkCard(d) + "</div>";
+              return;
+            }
+            box.className = "conv__result is-error";
+            box.textContent = d.message || "这条链接暂时用不了，换一个试试。";
+            return;
+          }
+          box.className = "conv__result conv__result--list";
+          box.innerHTML = '<div class="feat-list">' + linkCard(d) + "</div>";
+        })
+        .catch(function () {
           box.className = "conv__result is-error";
-          box.textContent = d.message || "没查到这张券，换个链接或稍后再试。";
+          box.textContent = "网络不通，没查到，稍后再试。";
+        });
+      return;
+    }
+
+    fetch("/api/promo/search?q=" + encodeURIComponent(text), { credentials: "same-origin" })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        var items = (d && d.items) || [];
+        if (items.length) {
+          box.className = "conv__result conv__result--list";
+          box.innerHTML = '<div class="feat-list">' + items.map(searchCard).join("") + '</div>';
           return;
         }
-        box.className = "conv__result";
-        var rows = '<div class="convres__row">' +
-          '<span class="convres__k">领券下单</span>' +
-          '<span class="convres__v">' + esc(d.shortUrl || "") + '</span>' +
-          '<button class="convres__copy" type="button" data-copy="' + esc(d.shortUrl || "") + '">复制</button>' +
-        '</div>';
-        if (d.couponText) {
-          rows += '<div class="convres__row">' +
-            '<span class="convres__k">优惠券</span>' +
-            '<span class="convres__v">' + esc(d.couponText) + '</span>' +
-            '<button class="convres__copy" type="button" data-copy="' + esc(d.couponText) + '">复制</button>' +
-          '</div>';
-        }
-        box.innerHTML = rows;
+        // 没搜到：如实说明原因，不拿别的商品硬凑
+        box.className = "conv__result" + (d && d.ok ? "" : " is-error");
+        box.textContent = (d && d.message) || "没找到这件商品，换个关键词试试。";
       })
       .catch(function () {
         box.className = "conv__result is-error";
-        box.textContent = "网络不通，券没查到，稍后再试。";
+        box.textContent = "网络不通，没查到，稍后再试。";
       });
+  }
+
+  // 点「复制链接」：向后端现取链接再写进剪贴板。
+  // 优先用本站短链（/g/<code>，带完整域名方便站外粘贴）；没有 code 才退回联盟长链。
+  function copyPromoLink(sku) {
+    if (!sku) return;
+    toast("正在取链接…");
+    fetch("/api/promo/link?sku=" + encodeURIComponent(sku), { credentials: "same-origin" })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d || !d.ok || !d.shortUrl) {
+          toast((d && d.message) || "没取到链接");
+          return;
+        }
+        var done = function () { toast("链接已复制"); };
+        var url = d.code ? shortAbs(d.code) : d.shortUrl;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(url).then(done).catch(function () {
+            legacyCopy(url, done);
+          });
+        } else {
+          legacyCopy(url, done);
+        }
+      })
+      .catch(function () { toast("网络不通，没取到链接"); });
   }
 
   // 正文只认 bodyHtml，并先过白名单。清洗脚本没加载时不把原文塞进页面。
@@ -1464,6 +1687,15 @@
       return;
     }
 
+    // 检索结果里的「复制链接」：向后端现取一条链接再写入剪贴板
+    var copyLinkBtn = e.target.closest("[data-copylink]");
+    if (copyLinkBtn) {
+      e.preventDefault();
+      e.stopPropagation();
+      copyPromoLink(copyLinkBtn.getAttribute("data-copylink") || "");
+      return;
+    }
+
     // 找优惠券：平台入口（先试唤起 App，失败落 m 站）
     var plat = e.target.closest("[data-platform]");
     if (plat) {
@@ -1493,6 +1725,19 @@
         var t3 = action.getAttribute("data-tab3");
         if (t3 === state.newsTab) return;
         state.newsTab = t3 === "news" ? "news" : "guide";
+        render();
+        return;
+      }
+      if (kind === "conv-platform") {
+        var pid = action.getAttribute("data-convplatform") || "";
+        var conf = (COUPON.converters || []).filter(function (c) { return c.id === pid; })[0];
+        // 没接通的平台点了只提示，不切换——避免选中一个空壳 tab
+        if (!conf || !conf.ready) {
+          toast(conf ? conf.name + "还在接通中，先看京东" : "这个平台还没接通");
+          return;
+        }
+        if (pid === state.convPlatform) return;
+        state.convPlatform = pid;
         render();
         return;
       }

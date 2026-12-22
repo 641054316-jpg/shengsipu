@@ -18,6 +18,13 @@ import zlib from "node:zlib";
 import crypto from "node:crypto";
 import { createAdmin } from "./admin.mjs";
 import { resolvePublishedArticle } from "./article-store.mjs";
+import {
+  convert as convertPromo,
+  configured as promoConfigured,
+  searchProducts,
+  convertBySku,
+  codeToSku,
+} from "./promo.mjs";
 
 const PORT = Number(process.env.PORT || 3000);
 const SITE_DIR = process.env.SITE_DIR || "/app/site";
@@ -293,6 +300,55 @@ async function handleApi(req, res, url) {
 
   if (p === "/api/health") return sendJson(res, 200, { ok: true });
 
+  // 查券转换：读者粘贴京东商品链接，服务端用联盟接口转成自己的推广链接。
+  // 密钥只在服务端；前端拿到的只有一条链接。
+  if (p === "/api/promo/convert") {
+    if (req.method !== "POST") return sendJson(res, 405, { ok: false, message: "method not allowed" });
+    if (limited(clientIp(req))) {
+      return sendJson(res, 429, { ok: false, message: "请求太频繁了，过一分钟再试。" });
+    }
+    let body;
+    try {
+      body = await readBody(req);
+    } catch (e) {
+      return sendJson(res, 400, { ok: false, message: e.message });
+    }
+    const out = await convertPromo({
+      platform: String(body.platform || "jd"),
+      input: typeof body.input === "string" ? body.input : "",
+    });
+    return sendJson(res, out.ok ? 200 : 400, out);
+  }
+
+  // 前端可据此判断是否放出转换器 UI
+  if (p === "/api/promo/status" && req.method === "GET") {
+    return sendJson(res, 200, { ok: true, enabled: promoConfigured() });
+  }
+
+  // 商品检索：读者输入商品名 / SKU / 京东链接，返回图、标题、券信息与跳转地址。
+  // 走服务端自建索引（keyword 参数被联盟接口忽略，只能本地查）。
+  if (p === "/api/promo/search" && req.method === "GET") {
+    if (limited(clientIp(req))) {
+      return sendJson(res, 429, { ok: false, message: "请求太频繁了，过一分钟再试。" });
+    }
+    const out = await searchProducts(url.searchParams.get("q") || "", {
+      limit: Math.min(Math.max(Number(url.searchParams.get("limit") || 8), 1), 20),
+    });
+    return sendJson(res, out.ok ? 200 : 400, out, { "cache-control": "no-store" });
+  }
+
+  // 取推广链接文本（JSON），给页面「查看/复制链接」用。
+  // 取链接文本（JSON），给页面「复制链接」用；点击跳转走本站短链 /g/<code>。
+  if (p === "/api/promo/link" && req.method === "GET") {
+    if (limited(clientIp(req))) {
+      return sendJson(res, 429, { ok: false, message: "请求太频繁了，过一分钟再试。" });
+    }
+    const out = await convertBySku(url.searchParams.get("sku") || "");
+    return sendJson(res, out.ok ? 200 : 400, out, { "cache-control": "no-store" });
+  }
+
+  // 点击跳转：检索结果给的是 sku，点击时才按 SKU 现算链接再 302 过去。
+  // 这样页面上不直接暴露 union-click 长链。
   if (p === "/api/stats" && req.method === "GET") {
     const ids = (url.searchParams.get("ids") || "").split(",").filter(validId);
     const items = {};
@@ -380,6 +436,41 @@ const adminHandler = createAdmin({
 
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, "http://localhost");
+
+  // 本站短链：/g/<code> → 解码出商品编号 → 现算联盟链接 → 302 跳转。
+  // 放在 API 之前：短链是给站外用的，不属于 /api/。
+  const shortCode = /^\/g\/([a-z]{6,24})$/i.exec(url.pathname);
+  if (shortCode) {
+    // 短链会贴到站外公开传播；每击中一次 = 调一次联盟接口，
+    // 不限流的话一个被刷的链接就能把当天配额打光。
+    const ip = clientIp(req);
+    if (limited(ip)) {
+      console.warn("[short] 限流：", ip);
+      res.writeHead(302, { location: "/", "cache-control": "no-store" });
+      return res.end();
+    }
+    const sku = codeToSku(shortCode[1]);
+    if (!sku) {
+      res.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
+      return res.end("404 Not Found");
+    }
+    convertBySku(sku)
+      .then((out) => {
+        if (!out.ok) {
+          res.writeHead(302, { location: "/", "cache-control": "no-store" });
+          return res.end();
+        }
+        // 302 而非 301：联盟链接虽长期有效，但转链是实时算的，保留缓存不可控
+        res.writeHead(302, { location: out.shortUrl, "cache-control": "no-store" });
+        return res.end();
+      })
+      .catch((e) => {
+        console.error("[short] 跳转失败：", e.message);
+        res.writeHead(302, { location: "/", "cache-control": "no-store" });
+        res.end();
+      });
+    return;
+  }
 
   // 管理后台页面与接口优先匹配
   if (url.pathname === "/admin" || url.pathname.startsWith("/api/admin/") || url.pathname === "/api/featured") {

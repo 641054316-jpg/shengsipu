@@ -77,10 +77,11 @@ window.COUPON_PLATFORMS = {
       m: "https://m.suning.com"
     }
   ],
-  // 转换器（查隐藏优惠券）是否对读者开放。
-  // 后端 /api/promo/convert 尚未接通京东联盟接口，先关闭，只放出平台入口。
-  // 等接口调通后把这里改成 true 即可，前端其余代码不用动。
-  converterEnabled: false,
+  // 转换器（输入商品 → 出图/标题/券/推广链接）是否对读者开放。
+  // 走服务端 /api/promo/search（自建索引），不需要 sceneId=2 权限。
+  // 注意覆盖范围：只能查京东联盟开放的那批商品（约六百多款），
+  // 不在范围内的商品会如实提示「不在可转链范围」。
+  converterEnabled: true,
   // 转换器支持的平台。ready=false 的在下拉里置灰，标注「即将支持」
   converters: [
     { id: "jd",     name: "京东",   ready: true },
