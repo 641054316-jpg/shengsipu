@@ -1020,7 +1020,7 @@
   // 京东和淘宝已接通；未接通的平台 tab 置灰，走不到这里。
   function convInputLabel() {
     if (state.convPlatform === "jd") return "商品名 / 商品链接 / 商品编号";
-    if (state.convPlatform === "taobao") return "淘宝商品链接 / 分享文本 / 商品编号";
+    if (state.convPlatform === "taobao") return "淘宝联盟 App 分享的链接";
     return "商品名 / 商品链接";
   }
 
@@ -1029,7 +1029,9 @@
       return "例如：羽绒服、洗衣液，或 https://item.jd.com/100012043978.html";
     }
     if (state.convPlatform === "taobao") {
-      return "粘贴淘宝 App 复制的链接或整段分享文本，例如 https://e.tb.cn/…";
+      // 只认淘宝联盟 App / 京粉分享出来的链接（m.tb.cn，落地带 e= 令牌）。
+      // 淘宝 App 普通分享的 e.tb.cn 链接转不了，提示里不再引导用户用它。
+      return "在淘宝联盟 App（或京粉）里点「分享」复制的链接，例如 https://m.tb.cn/…";
     }
     return "例如：商品名或商品链接";
   }
