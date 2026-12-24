@@ -1976,6 +1976,13 @@ button {
   overflow: hidden;
 }
 
+/* 有效期：弱一档的灰字，不用红色（平台原图里那行跟的是红色归因样式） */
+.mt-card__expiry {
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--faint);
+}
+
 .mt-card__copy {
   flex: 0 0 auto;
   padding: 7px 14px;

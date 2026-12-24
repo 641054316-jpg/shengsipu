@@ -20,6 +20,7 @@ window.MEITUAN_ACTIVITIES = {
       name: "美团外卖节",
       desc: "点我领取大额红包",
       image: "assets/img/meituan/meituan-waimai-jie.jpg",
+      expiry: "2025.12.23-2027.12.31",
       token: "1来美团，吃得更好，生活更好❤️复制整条信息，打开👉美团👈 http:/💰xkODBhNmE1YjI💰",
       link: "http://dpurl.cn/PmQ7YeAz"
     },
@@ -27,6 +28,7 @@ window.MEITUAN_ACTIVITIES = {
       name: "吃喝玩乐 每日福利",
       desc: "内部优惠3折起，每周五还可抢大额神券",
       image: "assets/img/meituan/meituan-mei-ri-fu-li.jpg",
+      expiry: "2026.02.23-2027.03.31",
       token: "1来美团，吃得更好，生活更好❤️复制整条信息，打开👉美团👈 http:/💰0uMzk4NTZkMDI💰",
       link: "http://dpurl.cn/bX8O8KFz"
     },
@@ -41,6 +43,7 @@ window.MEITUAN_ACTIVITIES = {
       name: "大牌饮品商品券会场",
       desc: "天天好品味蕾不重样，大牌外卖省到爆！",
       image: "assets/img/meituan/meituan-da-pin-yinpin.jpg",
+      expiry: "2026.03.06-2028.04.30",
       token: "1来美团，吃得更好，生活更好❤️复制整条信息，打开👉美团👈 http:/💰1mNWJkZDI4NGQ💰",
       link: "http://dpurl.cn/5nNqPnez"
     },
@@ -48,6 +51,7 @@ window.MEITUAN_ACTIVITIES = {
       name: "甄选好店 优惠专享",
       desc: "专享甄选好店大额红包",
       image: "assets/img/meituan/meituan-zhen-xuan-hao-dian.jpg",
+      expiry: "2026.04.11-2026.12.31",
       token: "1来美团，吃得更好，生活更好❤️复制整条信息，打开👉美团👈 http:/💰1wYjMwMmRlMzc💰",
       link: "http://dpurl.cn/gE3iEcoz"
     },
@@ -62,6 +66,7 @@ window.MEITUAN_ACTIVITIES = {
       name: "鲜花专场",
       desc: "领闪购鲜花大额券！抽黄金好礼！",
       image: "assets/img/meituan/meituan-xian-hua.jpg",
+      expiry: "2026.08.20-2026.12.31",
       token: "1来美团，吃得更好，生活更好❤️复制整条信息，打开👉美团👈 http:/💰2dMzFiYjc1MzI💰",
       link: "http://dpurl.cn/0RKrvk1z"
     },
@@ -76,6 +81,7 @@ window.MEITUAN_ACTIVITIES = {
       name: "名创优品专场",
       desc: "神券满109-45元，叠加商品券99-25元，至高减70元",
       image: "assets/img/meituan/meituan-miniso.jpg",
+      expiry: "2026.03.09-2026.12.31",
       token: "1来美团，吃得更好，生活更好❤️复制整条信息，打开👉美团👈 http:/💰2tYjY4MTJlM2Q💰",
       link: "http://dpurl.cn/H31O4tqz"
     },
@@ -83,6 +89,7 @@ window.MEITUAN_ACTIVITIES = {
       name: "神价频道页",
       desc: "最高享5元无门槛神价频道红包！",
       image: "assets/img/meituan/meituan-shen-jia.jpg",
+      expiry: "2026.08.25-2027.01.31",
       token: "1来美团，吃得更好，生活更好❤️复制整条信息，打开👉美团👈 http:/💰33YzViZDczODU💰",
       link: ""
     },
@@ -97,6 +104,7 @@ window.MEITUAN_ACTIVITIES = {
       name: "大额出行券包等你来拿",
       desc: "最高抽50元机票券",
       image: "assets/img/meituan/meituan-chuxing-quanbao.jpg",
+      expiry: "2026.11.01-2028.12.31",
       token: "1来美团，吃得更好，生活更好❤️复制整条信息，打开👉美团👈 http:/💰3qN2I2ZTYyMDU💰",
       link: "http://dpurl.cn/rkwKEcwz"
     },
@@ -104,6 +112,7 @@ window.MEITUAN_ACTIVITIES = {
       name: "低价购票，畅快启程",
       desc: "最高可领100元福利券包",
       image: "assets/img/meituan/meituan-goupiao.jpg",
+      expiry: "2026.11.01-2028.12.31",
       token: "1来美团，吃得更好，生活更好❤️复制整条信息，打开👉美团👈 http:/💰41N2Y0M2MwMzM💰",
       link: "http://dpurl.cn/cDV0bEzz"
     },
@@ -111,6 +120,7 @@ window.MEITUAN_ACTIVITIES = {
       name: "滑雪温泉",
       desc: "冬季滑雪温泉，超值应季精选",
       image: "assets/img/meituan/meituan-huaxue-wenquan.jpg",
+      expiry: "2026.02.28-2026.12.31",
       token: "1来美团，吃得更好，生活更好❤️复制整条信息，打开👉美团👈 http:/💰4hNWY1MmU2Yzg💰",
       link: "http://dpurl.cn/4RR9US3z"
     },
@@ -118,6 +128,7 @@ window.MEITUAN_ACTIVITIES = {
       name: "119元起全国酒店",
       desc: "酒店最高立减200元",
       image: "assets/img/meituan/meituan-jiudian-119.jpg",
+      expiry: "2026.01.01-2026.12.31",
       token: "1来美团，吃得更好，生活更好❤️复制整条信息，打开👉美团👈 http:/💰4vNTNjNGMyMjQ💰",
       link: "http://dpurl.cn/7C3cmENz"
     }

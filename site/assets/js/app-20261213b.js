@@ -1067,6 +1067,15 @@
             '<div class="mt-card__text">' +
               '<div class="mt-card__name">' + esc(a.name) + '</div>' +
               (a.desc ? '<div class="mt-card__desc">' + esc(a.desc) + '</div>' : "") +
+              /*
+               * 有效期：原图里它排在红色归因行的下面，只裁图没法只留它，
+               * 所以从截图 OCR 出来当文本渲染（灰字，不跟平台用红色）。
+               * 有 4 个活动是截图里最后一张卡、有效期被导航栏截掉，
+               * 取不到就不编造日期，改为指向 App 内。
+               */
+              '<div class="mt-card__expiry">' +
+                esc(a.expiry ? "有效期 " + a.expiry : "有效期以美团 App 内为准") +
+              '</div>' +
             '</div>' +
             '<button class="mt-card__copy" type="button">复制口令</button>' +
           '</div>' +
