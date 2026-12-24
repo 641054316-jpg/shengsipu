@@ -89,7 +89,7 @@ window.COUPON_PLATFORMS = {
     // 联盟链接（淘宝联盟 App 分享的 m.tb.cn）；读者从淘宝 App 复制的普通
     // 分享链接（e.tb.cn）转不了（需要 item.convert 权限，目前 code=11）。
     // 等那个权限通了再把 ready 改回 true，后端 api/taobao.mjs 已就绪。
-    { id: "taobao", name: "淘宝",   ready: false },
+    { id: "taobao", name: "淘宝",   ready: true },
     { id: "pdd",    name: "拼多多", ready: false },
     { id: "vip",    name: "唯品会", ready: false }
   ]
