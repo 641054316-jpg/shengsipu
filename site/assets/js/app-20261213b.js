@@ -1017,15 +1017,19 @@
   }
 
   // 输入框文案随平台变化：各平台能接受的东西不一样，提示要跟着说清楚。
-  // 目前只有京东接通，其余平台走不到这里（tab 置灰点不动）。
+  // 京东和淘宝已接通；未接通的平台 tab 置灰，走不到这里。
   function convInputLabel() {
     if (state.convPlatform === "jd") return "商品名 / 商品链接 / 商品编号";
+    if (state.convPlatform === "taobao") return "淘宝商品链接 / 分享文本 / 商品编号";
     return "商品名 / 商品链接";
   }
 
   function convPlaceholder() {
     if (state.convPlatform === "jd") {
       return "例如：羽绒服、洗衣液，或 https://item.jd.com/100012043978.html";
+    }
+    if (state.convPlatform === "taobao") {
+      return "粘贴淘宝 App 复制的链接或整段分享文本，例如 https://e.tb.cn/…";
     }
     return "例如：商品名或商品链接";
   }
@@ -1194,6 +1198,38 @@
     '</div>';
   }
 
+  // 「淘宝」这条路的结果卡：淘口令 + 短链（服务端实时生成）。
+  // 口令有时效，卡片只展示前一段；读者点按钮复制完整内容。
+  // 卡片主体打开短链（m.tb.cn，淘宝自己生成的，落地带本站 pid）。
+  function taobaoCard(d) {
+    var kouling = d.taokouling || "";
+    var shortLink = d.shortLink || "";
+    var sub = [];
+    if (d.itemId) sub.push("编号 " + esc(d.itemId));
+
+    return '<div class="feat-wrap">' +
+      '<a class="feat" href="' + esc(shortLink) + '"' +
+          ' target="_blank" rel="noopener noreferrer nofollow">' +
+        '<span class="feat__img feat__img--none"></span>' +
+        '<span class="feat__body">' +
+          '<span class="feat__title">' + esc(d.title || "已生成淘宝推广口令") + '</span>' +
+          (kouling
+            ? '<span class="feat__shop">口令 ' + esc(kouling.slice(0, 40)) + '…</span>'
+            : "") +
+          (sub.length ? '<span class="feat__shop">' + sub.join(" · ") + '</span>' : "") +
+        '</span>' +
+      '</a>' +
+      '<span class="feat__actions">' +
+        (kouling
+          ? '<button class="feat__copy" type="button" data-copy="' + esc(kouling) + '">复制口令</button>'
+          : "") +
+        (shortLink
+          ? '<button class="feat__copy" type="button" data-copy="' + esc(shortLink) + '">复制链接</button>'
+          : "") +
+      '</span>' +
+    '</div>';
+  }
+
   // 「贴的是京东主站链接，但没开通主站转链权限」时的卡片。
   // 不再丢一句「功能没开通」了事：把商品本身显示出来（标题/主图/编号都能拿到），
   // 然后告诉读者下一步做什么——去联盟后台生成一条链接，再贴回来。
@@ -1241,13 +1277,40 @@
 
     /*
      * 分流规则（踩过的坑，别改回去）：
-     *   · 联盟推广链接（u.jd.com / union-click.jd.com）→ 交给转链接口。
+     *   · 淘宝：整条输入都交给转链接口。淘宝的关键词搜索还没接通，
+     *     分享文本/短链/纯编号在服务端解析出商品ID后生成口令，口径统一。
+     *   · 京东联盟推广链接（u.jd.com / union-click.jd.com）→ 交给转链接口。
      *     这类链接接口本来就接受，能把任意商品换成带自己 siteId 的链接。
-     *   · 其它一切（商品名 / 京东主站链接 / 商品编号）→ 交给搜索接口。
+     *   · 京东其它输入（商品名 / 主站链接 / 编号）→ 交给搜索接口。
      *     主站链接以前被误判为「转链」输入，于是走了一条注定失败的路，
      *     而同一件商品用商品名搜却能出来——用户看到的就是「贴标题行、贴链接不行」。
      *     搜索接口内部会先把主站链接解析成商品名，再回索引里找同款。
      */
+    if (state.convPlatform === "taobao") {
+      fetch("/api/promo/convert", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ platform: "taobao", input: text })
+      })
+        .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+        .then(function (res) {
+          var d = res.d || {};
+          if (!res.ok || !d.ok) {
+            box.className = "conv__result is-error";
+            box.textContent = d.message || "这条链接暂时用不了，换一个试试。";
+            return;
+          }
+          box.className = "conv__result conv__result--list";
+          box.innerHTML = '<div class="feat-list">' + taobaoCard(d) + "</div>";
+        })
+        .catch(function () {
+          box.className = "conv__result is-error";
+          box.textContent = "网络不通，没查到，稍后再试。";
+        });
+      return;
+    }
+
     var isPromoLink = /^https?:\/\/(u\.jd\.com|union-click\.jd\.com)\//i.test(text);
     if (isPromoLink) {
       fetch("/api/promo/convert", {

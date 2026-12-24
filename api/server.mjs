@@ -25,6 +25,11 @@ import {
   convertBySku,
   codeToSku,
 } from "./promo.mjs";
+import {
+  convertTaobao,
+  taobaoConfigured,
+  searchTaobao,
+} from "./taobao.mjs";
 
 const PORT = Number(process.env.PORT || 3000);
 const SITE_DIR = process.env.SITE_DIR || "/app/site";
@@ -313,16 +318,22 @@ async function handleApi(req, res, url) {
     } catch (e) {
       return sendJson(res, 400, { ok: false, message: e.message });
     }
-    const out = await convertPromo({
-      platform: String(body.platform || "jd"),
-      input: typeof body.input === "string" ? body.input : "",
-    });
+    const platform = String(body.platform || "jd");
+    const input = typeof body.input === "string" ? body.input : "";
+    // 平台分流：淘宝走自己的转链模块（淘口令/短链），其余目前只有京东
+    const out = platform === "taobao"
+      ? await convertTaobao({ input })
+      : await convertPromo({ platform, input });
     return sendJson(res, out.ok ? 200 : 400, out);
   }
 
   // 前端可据此判断是否放出转换器 UI
   if (p === "/api/promo/status" && req.method === "GET") {
-    return sendJson(res, 200, { ok: true, enabled: promoConfigured() });
+    return sendJson(res, 200, {
+      ok: true,
+      enabled: promoConfigured(),
+      taobao: taobaoConfigured(),
+    });
   }
 
   // 商品检索：读者输入商品名 / SKU / 京东链接，返回图、标题、券信息与跳转地址。
@@ -330,6 +341,11 @@ async function handleApi(req, res, url) {
   if (p === "/api/promo/search" && req.method === "GET") {
     if (limited(clientIp(req))) {
       return sendJson(res, 429, { ok: false, message: "请求太频繁了，过一分钟再试。" });
+    }
+    // 淘宝平台没有接通关键词搜索：返回如实说明，绝不把京东的商品冒充淘宝结果
+    if (url.searchParams.get("platform") === "taobao") {
+      const tb = await searchTaobao();
+      return sendJson(res, 400, tb, { "cache-control": "no-store" });
     }
     const out = await searchProducts(url.searchParams.get("q") || "", {
       limit: Math.min(Math.max(Number(url.searchParams.get("limit") || 8), 1), 20),

@@ -85,7 +85,7 @@ window.COUPON_PLATFORMS = {
   // 转换器支持的平台。ready=false 的在下拉里置灰，标注「即将支持」
   converters: [
     { id: "jd",     name: "京东",   ready: true },
-    { id: "taobao", name: "淘宝",   ready: false },
+    { id: "taobao", name: "淘宝",   ready: true },
     { id: "pdd",    name: "拼多多", ready: false },
     { id: "vip",    name: "唯品会", ready: false }
   ]
