@@ -9,14 +9,20 @@
  *     【推广者】包虽已在授权列表，但这三个老接口名仍返回 code=11——
  *     新包里装的是升级后的新接口名，老网关上猜不到。
  *
- * 因此采用「构造联盟券页链接」方案（站长提出思路的落地版）：
- *   分享文本/URL → 提取商品ID → 拼接 uland 券页链接（itemId + 本站 pid）
- *   → tpwd.create 生成淘口令（返回文本末尾自带官方商品标题）。
+ * 可行路径（2026-12-24 修正后）：
+ *   只接受「淘宝联盟 App 分享出来的链接」（m.tb.cn 落地页里内嵌的
+ *   uland 券页链接，带 e= 令牌）→ 原样交给 tpwd.create 生成淘口令。
+ *   口令内的 m.tb.cn 短链落地后 e= 令牌与原链完全一致、含本站 pid，
+ *   页面能正常加载出商品。
  *
- * 归因验证（2026-12-23）：
- *   口令内 m.tb.cn 短链落地页含本站 pid 与 siteId，
- *   与原始联盟链接的 e= 参数前 352 位一致——佣金归属本账号。
- *   两个不同商品（服饰/食品）实测均成功。
+ * 曾经走错的路（别再走）：
+ *   曾用「提取商品ID + 拼 uland?itemId=…&pid=…」构造链接。生成口令虽然返回成功，
+ *   但那种链接没有 e= 令牌，官方 spread.get 判为 uland url invalid，
+ *   用户打开显示「粉丝福利购 / 宝贝不见了」。
+ *   验证教训：检查落地页时不能只看「含不含 pid」，必须确认页面能加载出商品
+ *   （或直接看链接里有没有 e= 令牌）。
+ *   普通分享（e.tb.cn）/ 商品直链 / 纯商品编号 都拿不到 e= 令牌——
+ *   需要 item.convert（code=11 未授权）才能转链，所以那条路暂时不通，如实告知。
  *
  * 环境变量：
  *   TAOBAO_APP_KEY / TAOBAO_APP_SECRET  开放平台应用
@@ -121,16 +127,31 @@ const UA_MOBILE =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) " +
   "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.0 Mobile/15E148 Safari/604.1";
 
+/** 合法的联盟券页链接必须带 e= 令牌（普通分享链接没有它，拼出来的口令打开会是「宝贝不见了」）。 */
+export function hasUnionToken(u) {
+  return /[?&]e=[A-Za-z0-9%_.-]{40,}/.test(String(u || ""));
+}
+
 /**
- * 从 URL 出发找转链目标。两种命中：
- *   { itemId }   商品ID（跳转链/页面里抠到 8-15 位数字）→ 后续拼本站 pid 的联盟链接
- *   { unionUrl } 页面里内嵌的 uland 联盟券页链接（只有淘宝联盟 App 分享的稿件才有；
- *                其 pid 是分享者自己的——本站选品场景下分享者就是站长，归因正确）
- * 都拿不到返回 null。
+ * 从 URL 出发找「带 e= 令牌的联盟券页链接」。
+ * 命中返回 { unionUrl }；只有商品ID（普通分享 / 直链）返回 { itemId }——
+ * 这种没有 e= 令牌，转不了（需要 item.convert 权限，目前 code=11）。
+ * 拿不到返回 null。
  */
 async function resolveTaobaoTarget(url) {
-  const direct = url.match(/[?&]id=(\d{8,15})/) || url.match(/item\/(\d{8,15})/);
-  if (direct) return { itemId: direct[1] };
+  const pickUnion = (s) => {
+    const m = String(s).match(/https?:\/\/uland\.taobao\.com\/coupon\/edetail[^\s"'<>\\]+/);
+    if (!m) return "";
+    const u = m[0].replace(/&amp;/g, "&");
+    return hasUnionToken(u) ? u : "";
+  };
+
+  // 输入本身就是带令牌的联盟链接
+  const self = pickUnion(url);
+  if (self) return { unionUrl: self };
+
+  const directId = url.match(/[?&]id=(\d{8,15})/) || url.match(/item\/(\d{8,15})/);
+  if (directId) return { itemId: directId[1] };
 
   let current = url;
   for (let hop = 0; hop < 4; hop++) {
@@ -147,19 +168,19 @@ async function resolveTaobaoTarget(url) {
     const loc = res.headers.get("location");
     if (loc) {
       current = new URL(loc, current).href;
-      const m = current.match(/[?&]id=(\d{8,15})/) || current.match(/item\/(\d{8,15})/);
-      if (m) return { itemId: m[1] };
+      const union = pickUnion(current);
+      if (union) return { unionUrl: union };
       continue;
     }
     const body = await res.text();
+    // 联盟分享稿：m.tb.cn 页里内嵌带 e= 令牌的 uland 券页链接
+    const union = pickUnion(body);
+    if (union) return { unionUrl: union };
     const m =
       body.match(/[?&]id=(\d{8,15})/) ||
       body.match(/"itemId":\s*"?(\d{8,15})/) ||
       body.match(/item\/(\d{8,15})/);
     if (m) return { itemId: m[1] };
-    // 联盟分享稿：m.tb.cn 页里内嵌 uland 券页链接
-    const union = body.match(/https?:\/\/uland\.taobao\.com[^\s"'<>\\]+/);
-    if (union) return { unionUrl: union[0].replace(/&amp;/g, "&") };
     return null;
   }
   return null;
@@ -198,18 +219,22 @@ export async function convertTaobao({ input } = {}) {
   let target = "";
   if (norm.url) {
     const t = await resolveTaobaoTarget(norm.url);
-    if (t?.itemId) itemId = t.itemId;
-    else if (t?.unionUrl) target = t.unionUrl;
+    if (t?.unionUrl) target = t.unionUrl;
+    else if (t?.itemId) itemId = t.itemId;
   }
   if (!target) {
-    if (!itemId) {
-      return {
-        ok: false,
-        message: "这条链接里没提取到商品编号。可换从淘宝联盟 App 分享的链接试试（那种直接支持）。",
-      };
-    }
-    // 构造联盟券页链接：itemId + 本站 pid（绕过被拒的 item.convert）
-    target = `https://uland.taobao.com/coupon/edetail?itemId=${itemId}&pid=${PID}`;
+    /*
+     * 没有可用的联盟链接（无 e= 令牌）。
+     * 曾试过「itemId + 本站 pid」拼券页链接：tpwd.create 会返回成功，
+     * 但那种链接不是合法联盟链接（spread.get 判 uland url invalid），
+     * 用户打开看到「粉丝福利购 / 宝贝不见了」。宁可如实说转不了，也不再生成。
+     */
+    return {
+      ok: false,
+      message: itemId
+        ? "这是普通商品链接，暂时转不了。请在淘宝联盟 App（或京粉）里点「分享」复制链接，再粘贴过来。"
+        : "没从这条链接里找到可用的淘宝联盟链接。请在淘宝联盟 App（或京粉）里点「分享」复制链接，再粘贴过来。",
+    };
   }
 
   const tp = await call("taobao.tbk.tpwd.create", {
