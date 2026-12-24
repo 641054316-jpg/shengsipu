@@ -1026,10 +1026,10 @@
   }
 
   // 输入框文案随平台变化：各平台能接受的东西不一样，提示要跟着说清楚。
-  // 京东和淘宝已接通；未接通的平台 tab 置灰，走不到这里。
+  // 提示里不出现平台内部词（联盟/推广/转链/权限），只说读者能做什么。
   function convInputLabel() {
     if (state.convPlatform === "jd") return "商品名 / 商品链接 / 商品编号";
-    if (state.convPlatform === "taobao") return "淘宝联盟 App 分享的链接";
+    if (state.convPlatform === "taobao") return "商品链接 / 分享口令 / 商品名";
     return "商品名 / 商品链接";
   }
 
@@ -1038,9 +1038,8 @@
       return "例如：羽绒服、洗衣液，或 https://item.jd.com/100012043978.html";
     }
     if (state.convPlatform === "taobao") {
-      // 只认淘宝联盟 App / 京粉分享出来的链接（m.tb.cn，落地带 e= 令牌）。
-      // 淘宝 App 普通分享的 e.tb.cn 链接转不了，提示里不再引导用户用它。
-      return "在淘宝联盟 App（或京粉）里点「分享」复制的链接，例如 https://m.tb.cn/…";
+      // 整串分享口令直接粘进来就能用：服务端会自己取里面的链接和商品名。
+      return "直接粘贴淘宝复制的内容（含链接或口令），或输入商品名";
     }
     return "例如：商品名或商品链接";
   }
@@ -1290,7 +1289,7 @@
           ' target="_blank" rel="noopener noreferrer nofollow">' +
         img +
         '<span class="feat__body">' +
-          '<span class="feat__title">' + esc(d.title || "已生成淘宝推广口令") + '</span>' +
+          '<span class="feat__title">' + esc(d.title || "已生成淘宝优惠口令") + '</span>' +
           priceTag +
           couponTag +
           (kouling

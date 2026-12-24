@@ -265,9 +265,9 @@ const MESSAGES = {
   "2001102": "这个链接认不出来，换成商品详情页的链接再试。",
   "2001104": "这件商品暂时不支持，换一件试试。",
   "2001106": "这件商品暂时不支持。",
-  "2001107": "这个页面不支持转链。",
+  "2001107": "这个页面暂时用不了，换成商品详情页的链接再试。",
   "2001703": "这条链接不符合要求，换成商品详情页的链接再试。",
-  "2001706": "查券功能还没开通权限，暂时用不了。",
+  "2001706": "这个功能还在接入中，先试试直接输入商品名。",
   "2001707": "认不出这件商品，请粘贴京东商品详情页的链接（不是搜索页或活动页）。",
   "2001215": "配置有误，已记录，稍后会修。",
 };
@@ -359,7 +359,7 @@ export async function convert({ platform, input } = {}) {
     return { ok: false, message: "目前只接通了京东，其他平台还在做。" };
   }
   if (!configured()) {
-    return { ok: false, message: "查券功能还没配置好，暂时用不了。" };
+    return { ok: false, message: "这个功能暂时用不了。" };
   }
 
   const norm = normalizeInput(input);
@@ -381,7 +381,7 @@ export async function convert({ platform, input } = {}) {
     result = await callUnion("jd.union.open.promotion.common.get", { promotionCodeReq: req });
   } catch (e) {
     console.error("[promo] 调用失败：", e.message);
-    return { ok: false, message: "查券服务暂时不可用，稍后再试。" };
+    return { ok: false, message: "暂时查不到，稍后再试。" };
   }
 
   const code = String(result.code ?? "?");
@@ -428,8 +428,8 @@ export async function convert({ platform, input } = {}) {
         needPromoLink: true,
         product: info,
         message:
-          "这件商品能确认到，但京东没开放「主站链接直接转链」的接口权限。" +
-          "请在京东联盟后台对这件商品生成一条链接，再把它贴到上面即可。",
+          "这件商品已经找到，但这条链接暂时用不了。" +
+          "可以在京东 App 里点「分享」复制链接再贴上来，或直接输入商品名查询。",
       };
     }
   }
@@ -440,7 +440,7 @@ export async function convert({ platform, input } = {}) {
 
   if (INTERNAL.has(code)) {
     console.error(`[promo] 接口返回 ${code}：${result.message || ""}`);
-    return { ok: false, message: "查券暂时用不了，稍后再试。" };
+    return { ok: false, message: "暂时查不到，稍后再试。" };
   }
 
   console.warn(`[promo] 未归类的返回码 ${code}：${result.message || ""}`);
@@ -555,7 +555,7 @@ async function getIndex() {
 export async function searchProducts(query, { limit = 8 } = {}) {
   const q = String(query || "").trim();
   if (!q) return { ok: false, message: "先输入商品名或商品链接。" };
-  if (!configured()) return { ok: false, message: "查券功能还没配置好，暂时用不了。" };
+  if (!configured()) return { ok: false, message: "这个功能暂时用不了。" };
 
   let idx;
   try {
@@ -603,13 +603,13 @@ export async function searchProducts(query, { limit = 8 } = {}) {
       if (matchedByTitle.length) {
         hits = matchedByTitle.slice(0, limit);
       } else {
-        // 明确区分「不在可转链范围」和「查不到」，别让读者误以为是网络问题
+        // 区分「这件商品查不到优惠」和「网络/系统问题」，别让读者误以为是断网
         return {
           ok: false,
           notInPool: true,
           message: info
-            ? "这件商品（" + info.title.slice(0, 20) + "）目前不在可转链范围内，京东联盟只开放了部分商品。"
-            : "这款商品目前不在可转链范围内（京东联盟只开放了部分商品）。可以试试搜商品名，或换一款。",
+            ? "这件商品（" + info.title.slice(0, 20) + "）暂时查不到优惠，换成商品名试试。"
+            : "这款商品暂时查不到优惠，可以直接输入商品名，或换一件试试。",
         };
       }
     }
@@ -659,7 +659,7 @@ export async function convertBySku(sku) {
   }
   const it = idx.bySku.get(key);
   if (!it || !it.materialUrl) {
-    return { ok: false, message: "这款商品不在可转链范围内。" };
+    return { ok: false, message: "这款商品暂时查不到。" };
   }
   const out = await convert({ platform: "jd", input: it.materialUrl });
   // 检索路径本来就知道 sku，短链编码直接算，不依赖商品页解析是否成功

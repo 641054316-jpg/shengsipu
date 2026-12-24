@@ -95,37 +95,56 @@ async function call(method, biz = {}) {
 const URL_RE = /https?:\/\/[^\s，。、"'<>）)]+/i;
 const TB_URL_RE = /^https?:\/\/([a-z0-9-]+\.)*(taobao\.com|tmall\.com|tb\.cn|tmall\.hk)\//i;
 
-/**
- * 把读者粘贴的内容拆成 { url?, itemId?, title? }。
- * 支持：淘宝 App 分享文本（含「标题」和 e.tb.cn 链接）、淘宝联盟分享文本
- * （m.tb.cn）、商品直链（item.taobao.com / detail.tmall.com）、纯商品ID。
+/*
+ * 把读者粘贴的内容拆成 { url?, itemId?, title?, keyword? }。
+ *
+ * 读者实际会贴这几种，都要能吃下（线上反馈：整串口令直接贴会失败）：
+ *   1) 淘宝口令整串  68￥ CZ005 YGrE6qdsxEB￥ https://m.tb.cn/h.jCyLsv8  都市丽人保暖内衣…
+ *   2) 带「商品名」的分享文本
+ *   3) 只有链接 / 只有商品名 / 只有商品编号
+ * 口令格式里商品名固定排在链接后面，所以链接之后那段中文就是标题，
+ * 不要求它被「」包着。
  */
+function titleAfterUrl(text, url) {
+  const i = text.indexOf(url);
+  if (i < 0) return "";
+  const tail = text.slice(i + url.length);
+  const m = tail.match(/[\u4e00-\u9fa5][\u4e00-\u9fa5A-Za-z0-9\s·、，,（）()\-+]{3,79}/);
+  return m ? m[0].trim().slice(0, 80) : "";
+}
+
 export function normalizeTaobaoInput(raw) {
   const text = String(raw || "").trim();
-  if (!text) return { error: "先把淘宝商品链接粘贴进来。" };
-  if (text.length > 2000) return { error: "内容太长了，只粘贴链接就行。" };
+  if (!text) return { error: "先粘贴淘宝商品链接，或输入商品名。" };
+  if (text.length > 2000) return { error: "内容太长了，只粘贴链接或商品名就行。" };
 
   const urlMatch = text.match(URL_RE);
-  const titleMatch = text.match(/「([^」]{4,80})」/);
-  const title = titleMatch ? titleMatch[1].trim() : "";
+  const bracket = text.match(/「([^」]{4,80})」/);
 
   if (urlMatch) {
     const url = urlMatch[0];
     if (!TB_URL_RE.test(url)) {
-      return { error: "目前只支持淘宝/天猫的商品链接。" };
+      return { error: "目前只支持淘宝/天猫的商品。" };
     }
+    // 标题优先取「」里的，没有就取链接后面那段中文
+    const title = bracket ? bracket[1].trim() : titleAfterUrl(text, url);
     return { url, title };
   }
 
   // 纯数字：8-15 位视为商品ID
   const digits = text.replace(/[\s,，]/g, "");
-  if (/^\d{8,15}$/.test(digits)) return { itemId: digits, title };
+  if (/^\d{8,15}$/.test(digits)) return { itemId: digits, title: "" };
 
-  // 纯文字（无链接、非数字）：当作商品名/关键词，交给官方物料搜索
+  // 纯文字：当作商品名，交给物料搜索
   const plain = text.replace(/[\s,，]/g, "");
-  if (/^[0-9a-zA-Z\u4e00-\u9fa5]{2,40}$/.test(plain)) return { keyword: plain };
+  if (plain.length >= 2 && plain.length <= 60 && /^[\u4e00-\u9fa5A-Za-z0-9]+$/.test(plain)) {
+    return { keyword: plain };
+  }
 
-  return { error: "没认出淘宝商品链接。可粘贴商品链接，或从淘宝联盟 App 分享的完整文本。" };
+  // 兜底：长文本里抠「」标题（整串里没有链接的分享文案）
+  if (bracket) return { keyword: bracket[1].trim().slice(0, 60) };
+
+  return { error: "没看懂这段内容。可以粘贴淘宝的商品链接，或直接输入商品名。" };
 }
 
 /* ---------------- 短链解析 → 商品ID ---------------- */
@@ -134,9 +153,26 @@ const UA_MOBILE =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) " +
   "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.0 Mobile/15E148 Safari/604.1";
 
-/** 合法的联盟券页链接必须带 e= 令牌（普通分享链接没有它，拼出来的口令打开会是「宝贝不见了」）。 */
 export function hasUnionToken(u) {
   return /[?&]e=[A-Za-z0-9%_.-]{40,}/.test(String(u || ""));
+}
+
+/*
+ * 能直接拿去生成口令的两种合法形态：
+ *   1) 带 e= 令牌的券页链接
+ *   2) 淘宝自己生成的分享券页：带 itemId + 我们自己的 pid + union_lens
+ *      （实测 m.tb.cn 落地页属于这种，tpwd.create 接受它，且生成的口令落地
+ *       仍保留我们的 pid，归因不丢）
+ * 红线：绝不能自己拼 uland?itemId=…&pid=…。「没有平台给的 union_lens」就说明
+ * 这不是真实分享链接，那样生成的口令打开是「宝贝不见了」——线上踩过。
+ */
+export function isUsableUnionUrl(u) {
+  const s = String(u || "");
+  if (hasUnionToken(s)) return true;
+  const pid = (s.match(/[?&]pid=(mm_[0-9_]+)/) || [])[1] || "";
+  return Boolean(
+    PID && pid === PID && /[?&]itemId=\d{8,15}/.test(s) && s.includes("union_lens")
+  );
 }
 
 /**
@@ -150,7 +186,7 @@ async function resolveTaobaoTarget(url) {
     const m = String(s).match(/https?:\/\/uland\.taobao\.com\/coupon\/edetail[^\s"'<>\\]+/);
     if (!m) return "";
     const u = m[0].replace(/&amp;/g, "&");
-    return hasUnionToken(u) ? u : "";
+    return isUsableUnionUrl(u) ? u : "";
   };
 
   // 输入本身就是带令牌的联盟链接
@@ -319,12 +355,13 @@ function mapTbError(result) {
   const code = String(result.code ?? "?");
   const sub = String(result.sub_code ?? "");
   const msg = String(result.sub_msg ?? result.msg ?? "");
-  if (code === "15" && sub === "26") return "这条链接淘宝不认。可换从淘宝联盟 App 分享的链接试试。";
-  if (code === "15" && msg.includes("新商品ID")) return "这件商品还没被淘宝客收录，暂时转不了。";
-  if (code === "15" && (sub === "50001" || msg.includes("无结果"))) return "没查到这件商品，确认链接是否有效。";
-  if (code === "11") return "淘宝的关键词转链权限还没生效，请粘贴商品链接。";
-  if (code === "27") return "淘宝授权过期，已记录，稍后会修。";
-  return "淘宝转链暂时失败，稍后再试。";
+  // 提示只说「能不能用、下一步做什么」，不出现平台内部词（联盟/推广/转链/权限）
+  if (code === "15" && sub === "26") return "这条链接暂时用不了，换一条淘宝商品链接，或直接输入商品名试试。";
+  if (code === "15" && msg.includes("新商品ID")) return "这件商品暂时查不到，换一件试试。";
+  if (code === "15" && (sub === "50001" || msg.includes("无结果"))) return "没查到这件商品，确认链接是否还有效。";
+  if (code === "11") return "这个功能还在接入中，先试试直接输入商品名。";
+  if (code === "27") return "暂时查不到，已记录，稍后再试。";
+  return "暂时查不到，稍后再试。";
 }
 
 /* ---------------- 转链主流程 ---------------- */
@@ -339,7 +376,7 @@ function mapTbError(result) {
  */
 export async function convertTaobao({ input } = {}) {
   if (!taobaoConfigured()) {
-    return { ok: false, message: "淘宝查券功能还没配置好，暂时用不了。" };
+    return { ok: false, message: "这个功能暂时用不了。" };
   }
 
   const norm = normalizeTaobaoInput(input);
@@ -368,8 +405,8 @@ export async function convertTaobao({ input } = {}) {
     return {
       ok: false,
       message: query
-        ? "没在淘宝客物料库里搜到这件商品，换一件试试。"
-        : "这条链接里没找到可用的淘宝商品信息。可粘贴淘宝联盟 App 分享的链接，或直接输入商品名。",
+        ? "没找到这件商品，换个说法或换一件试试。"
+        : "这条链接里没找到商品信息，可以重新粘贴淘宝商品链接，或直接输入商品名。",
     };
   }
 
@@ -406,7 +443,7 @@ export async function convertTaobao({ input } = {}) {
     price: hit?.price ?? null,
     originalPrice: hit?.originalPrice ?? null,
     coupon: hit?.coupon || null,
-    title: hit?.title || norm.title || apiTitle || "已生成淘宝推广口令",
+    title: hit?.title || norm.title || apiTitle || "已生成淘宝优惠口令",
     url: shortLink || target,
   };
 }
@@ -414,14 +451,14 @@ export async function convertTaobao({ input } = {}) {
 /** 淘宝关键词搜索：官方 upgrade 物料搜索，返回带合法联盟链接的商品列表。 */
 export async function searchTaobao(q, limit = 8) {
   if (!taobaoConfigured()) {
-    return { ok: false, message: "淘宝查券功能还没配置好，暂时用不了。" };
+    return { ok: false, message: "这个功能暂时用不了。" };
   }
   const query = String(q || "").trim();
   if (!query) return { ok: false, message: "先输入商品名。" };
 
   const items = await searchUnionItems(query, Math.min(Math.max(limit, 1), 20));
   if (!items.length) {
-    return { ok: false, message: "没搜到相关商品，换个词试试。" };
+    return { ok: false, message: "没找到相关商品，换个词试试。" };
   }
   return {
     ok: true,
