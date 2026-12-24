@@ -932,6 +932,15 @@
   /* ---------------- 找优惠券 ---------------- */
 
   var COUPON = window.COUPON_PLATFORMS || { platforms: [], converters: [] };
+  /*
+   * 美团活动列表（不是转换框）。数据在 data/meituan-activities.js。
+   * 形态：banner 图 + 复制口令；点图、点按钮都是复制同一条口令。
+   * banner 图是从活动中心截图裁出来的，已裁掉红色的「商品归因 %／立即推广／
+   * 有效期」三行（它们在标题下方），图自带的营销文字保留。
+   */
+  var MT_ACTIVITIES = (((window.MEITUAN_ACTIVITIES || {}).items) || []).filter(function (a) {
+    return a && a.token && a.name;
+  });
 
   // 平台入口，两种走法：
   //
@@ -1036,6 +1045,35 @@
     return "例如：商品名或商品链接";
   }
 
+  /*
+   * 美团活动列表：美团没有对外的商品转换接口，形态是「活动会场 + 口令」。
+   * 整张卡片都可点（活动图或按钮），复制的都是同一条口令，复制成功有提示。
+   * banner 图是从活动中心截图裁出来的，已裁掉红色的「商品归因 %／立即推广／
+   * 有效期」三行（它们在标题下方），图自带的营销文字保留。
+   */
+  function meituanList() {
+    if (!MT_ACTIVITIES.length) {
+      return '<div class="feat__hint">美团活动正在整理，稍后再来看看。</div>';
+    }
+    return '<div class="mt-tip">点活动图或「复制口令」，口令会自动复制到剪贴板；打开美团 App 即可领取。</div>' +
+      '<div class="mt-list">' + MT_ACTIVITIES.map(function (a) {
+        var img = a.image
+          ? '<img class="mt-card__img" src="' + esc(a.image) + '" alt="' + esc(a.name) + '" loading="lazy">'
+          : "";
+        return '<div class="mt-card" data-copy="' + esc(a.token) + '"' +
+                ' data-copy-tip="美团口令已复制，打开美团 App 粘贴">' +
+          img +
+          '<div class="mt-card__body">' +
+            '<div class="mt-card__text">' +
+              '<div class="mt-card__name">' + esc(a.name) + '</div>' +
+              (a.desc ? '<div class="mt-card__desc">' + esc(a.desc) + '</div>' : "") +
+            '</div>' +
+            '<button class="mt-card__copy" type="button">复制口令</button>' +
+          '</div>' +
+        '</div>';
+      }).join("") + '</div>';
+  }
+
   function renderCoupon() {
     // 只显示已配置推广链接的平台。
     // 没有 go 的平台点下去只能到 App 首页或 m 站首页，兑现不了「到达领券页面」，
@@ -1064,17 +1102,19 @@
     // 转换器未开放时到此为止
     if (!convOn) return html;
 
-    // 二、查商品优惠：先选平台（tab），再输入商品名 / 链接 / 编号
+    // 二、查商品优惠：先选平台（tab）。美团是活动列表，其余平台是转换框
     html += '<section class="section">' +
       sectionHead("查商品优惠") +
       convTabs() +
-      '<div class="conv">' +
-        '<label class="conv__label" for="convInput">' + esc(convInputLabel()) + '</label>' +
-        '<textarea class="conv__input" id="convInput" rows="3" ' +
-          'placeholder="' + esc(convPlaceholder()) + '"></textarea>' +
-        '<button class="conv__submit" type="button" data-action="convert">查优惠</button>' +
-        '<div class="conv__result" id="convResult" hidden></div>' +
-      '</div>' +
+      (state.convPlatform === "meituan"
+        ? meituanList()
+        : '<div class="conv">' +
+            '<label class="conv__label" for="convInput">' + esc(convInputLabel()) + '</label>' +
+            '<textarea class="conv__input" id="convInput" rows="3" ' +
+              'placeholder="' + esc(convPlaceholder()) + '"></textarea>' +
+            '<button class="conv__submit" type="button" data-action="convert">查优惠</button>' +
+            '<div class="conv__result" id="convResult" hidden></div>' +
+          '</div>') +
     '</section>';
 
     return html;
@@ -1772,7 +1812,10 @@
       e.preventDefault();
       var val = copyBtn.getAttribute("data-copy") || "";
       if (!val) return;
-      var done = function () { toast("已复制"); };
+      // 美团口令等内容带自己的提示语（data-copy-tip），其余仍是「已复制」
+      var done = function () {
+        toast(copyBtn.getAttribute("data-copy-tip") || "已复制");
+      };
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(val).then(done).catch(function () {
           legacyCopy(val, done);
