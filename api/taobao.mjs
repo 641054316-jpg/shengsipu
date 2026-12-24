@@ -1,30 +1,31 @@
 /**
  * 盛世普 · 淘宝客转链接口（服务端）
  * ------------------------------------------------------------------
- * 权限现状（2026-12-23 实测，appkey 35577812）：
+ * 权限与接口（2026-12-24 实测，appkey 35577812）：
  *   ✓ taobao.tbk.tpwd.create   淘口令生成（11655 公用）
  *   ✓ taobao.tbk.spread.get    长链转短链（12340 公用）
- *   ✓ taobao.tbk.item.info.get 商品详情（16189 公用，只认"新商品ID"）
- *   ✗ dg.material.optional / dg.optimus.material / item.convert
- *     【推广者】包虽已在授权列表，但这三个老接口名仍返回 code=11——
- *     新包里装的是升级后的新接口名，老网关上猜不到。
+ *   ✓ taobao.tbk.dg.material.optional.upgrade  物料搜索·升级版（27939 包）
+ *     官方解决「关键词/普通链接 → 合法联盟链接」的新接口。接口名来自 GitHub
+ *     社区项目 Vael-KY/Alimama-mcp（纯直连 eco.taobao.com 官方网关，无第三方），
+ *     已用本站凭据实测通过：返回的 publish_info.coupon_share_url 带 e= 令牌，
+ *     spread.get 认可为合法联盟链接，tpwd.create 能直接生成口令。
+ *   ✗ 老接口名 dg.material.optional / dg.optimus.material / item.convert
+ *     仍 code=11（权限包升级后旧名不再放行），别再用。
  *
- * 可行路径（2026-12-24 修正后）：
- *   只接受「淘宝联盟 App 分享出来的链接」（m.tb.cn 落地页里内嵌的
- *   uland 券页链接，带 e= 令牌）→ 原样交给 tpwd.create 生成淘口令。
- *   口令内的 m.tb.cn 短链落地后 e= 令牌与原链完全一致、含本站 pid，
- *   页面能正常加载出商品。
+ * 两条可行路径：
+ *   1) 淘宝联盟 App 分享的链接（m.tb.cn，落地页内嵌带 e= 令牌的 uland 链接）
+ *      → 原样交给 tpwd.create 生成淘口令。
+ *   2) 普通分享（e.tb.cn，分享文本自带「商品名」）/ 关键词
+ *      → 用 upgrade 物料搜索按商品名找回带 e= 令牌的合法联盟链接，
+ *        顺带拿到主图、原价、券后价与券面额，再 tpwd.create 生成口令。
+ *      搜索结果缓存 30 分钟（配额只有 24 次/小时，务必复用）。
  *
  * 曾经走错的路（别再走）：
- *   曾用「提取商品ID + 拼 uland?itemId=…&pid=…」构造链接。生成口令虽然返回成功，
- *   但那种链接没有 e= 令牌，官方 spread.get 判为 uland url invalid，
- *   用户打开显示「粉丝福利购 / 宝贝不见了」。
- *   验证教训：检查落地页时不能只看「含不含 pid」，必须确认页面能加载出商品
- *   （或直接看链接里有没有 e= 令牌）。
- *   普通分享（e.tb.cn）/ 商品直链 / 纯商品编号 拿不到 e= 令牌，官方
- *   item.convert 又是 code=11，所以这条路改由「大淘客」兜底（见 api/dataoke.mjs）：
- *   解析出 goodsId → 高效转链，返回的 couponClickUrl 本身就是带 e= 令牌的
- *   合法联盟链接。未配置 DATAOKE 凭据时退回原来的如实提示，不影响线上。
+ *   手工拼「uland?itemId=…&pid=…」：tpwd.create 也会返回成功，但那种链接
+ *   没有 e= 令牌（spread.get 判 uland url invalid），用户打开显示「宝贝不见了」。
+ *   验证教训：不能只看落地页「含不含 pid」，必须确认链接带 e= 令牌。
+ *   另注：uland 页面 HTML 里恒定内嵌「宝贝不见了」这段 JS 失败模板文案，
+ *   所以「页面里有这句话」不能当作失败的证据——要看有没有 e= 令牌。
  *
  * 环境变量：
  *   TAOBAO_APP_KEY / TAOBAO_APP_SECRET  开放平台应用
@@ -34,7 +35,6 @@
  * ------------------------------------------------------------------
  */
 import crypto from "node:crypto";
-import { convertViaDataoke, dataokeConfigured } from "./dataoke.mjs";
 
 const ENDPOINT = "https://eco.taobao.com/router/rest";
 const TIMEOUT_MS = 12000;
@@ -121,6 +121,10 @@ export function normalizeTaobaoInput(raw) {
   const digits = text.replace(/[\s,，]/g, "");
   if (/^\d{8,15}$/.test(digits)) return { itemId: digits, title };
 
+  // 纯文字（无链接、非数字）：当作商品名/关键词，交给官方物料搜索
+  const plain = text.replace(/[\s,，]/g, "");
+  if (/^[0-9a-zA-Z\u4e00-\u9fa5]{2,40}$/.test(plain)) return { keyword: plain };
+
   return { error: "没认出淘宝商品链接。可粘贴商品链接，或从淘宝联盟 App 分享的完整文本。" };
 }
 
@@ -189,6 +193,126 @@ async function resolveTaobaoTarget(url) {
   return null;
 }
 
+/* ---------------- 官方物料搜索·升级版（27939） ---------------- */
+
+/*
+ * taobao.tbk.dg.material.optional.upgrade 是 2024-12 合规升级后的新搜索接口，
+ * 也是官方给出的「关键词/商品名 → 合法联盟链接」通路：
+ * 返回的 publish_info.coupon_share_url 带 e= 令牌，spread.get 认可，
+ * tpwd.create 可直接生成口令；顺带给出主图、原价、券后价与券面额。
+ * 老名字 dg.material.optional / item.convert 仍是 code=11，别再用。
+ *
+ * 配额只有 24 次/小时，所以结果按查询词缓存 30 分钟。
+ */
+const SEARCH_TTL_MS = 30 * 60 * 1000;
+const searchCache = new Map();
+
+const cacheKey = (q) => String(q || "").trim().toLowerCase();
+
+function getCached(key) {
+  const hit = searchCache.get(key);
+  if (!hit) return null;
+  if (Date.now() - hit.at > SEARCH_TTL_MS) {
+    searchCache.delete(key);
+    return null;
+  }
+  return hit.items;
+}
+
+function setCache(key, items) {
+  if (searchCache.size > 200) searchCache.delete(searchCache.keys().next().value);
+  searchCache.set(key, { at: Date.now(), items });
+}
+
+// 6-gram 包含率：判断搜到的商品是不是就是这件（分享文本里的「商品名」是官方原文，
+// 正常应接近 1.0；低于阈值宁可说搜不到，也不认错商品）
+function titleSimilarity(a, b) {
+  const norm = (s) => String(s || "").replace(/[^0-9a-zA-Z\u4e00-\u9fa5]/g, "").toLowerCase();
+  const A = norm(a);
+  const B = norm(b);
+  if (!A || !B) return 0;
+  const n = 6;
+  if (A.length <= n) return B.includes(A) ? 1 : 0;
+  let hit = 0;
+  let tot = 0;
+  for (let i = 0; i + n <= A.length; i++, tot++) {
+    if (B.includes(A.slice(i, i + n))) hit++;
+  }
+  return tot ? hit / tot : 0;
+}
+
+// 券在 price_promotion_info.final_promotion_path_list 里（coupon_info 常为空）
+function pickCoupon(ppi) {
+  const list = ppi?.final_promotion_path_list?.final_promotion_path_map_data || [];
+  for (const p of list) {
+    const desc = String(p.promotion_desc || "");
+    let m = desc.match(/满\s*(\d+(?:\.\d+)?)\s*减\s*(\d+(?:\.\d+)?)/);
+    if (m) return { quota: Number(m[1]), discount: Number(m[2]) };
+    m = desc.match(/立减\s*(\d+(?:\.\d+)?)/);
+    if (m) return { quota: 0, discount: Number(m[1]) };
+  }
+  return null;
+}
+
+function normalizeUpgradeItem(it) {
+  const bi = it.item_basic_info || {};
+  const ppi = it.price_promotion_info || {};
+  const pub = it.publish_info || {};
+  const fix = (u) => (String(u || "").startsWith("//") ? "https:" + String(u) : String(u || ""));
+  const share = fix(pub.coupon_share_url);
+  const click = fix(pub.click_url);
+  // 只认带 e= 令牌的那条；没有令牌就是「宝贝不见了」的来源，宁可不给
+  const url = hasUnionToken(share) ? share : hasUnionToken(click) ? click : "";
+  const price = Number(ppi.final_promotion_price ?? ppi.zk_final_price);
+  const original = Number(ppi.reserve_price ?? ppi.zk_final_price);
+  return {
+    itemId: String(it.item_id || ""),
+    title: String(bi.title || "").trim(),
+    image: String(bi.pict_url || bi.white_image || "").trim(),
+    shop: String(bi.shop_title || "").trim(),
+    price: Number.isFinite(price) ? price : null,
+    originalPrice: Number.isFinite(original) ? original : null,
+    coupon: pickCoupon(ppi),
+    url,
+  };
+}
+
+async function searchUnionItems(query, pageSize = 5) {
+  const key = cacheKey(query);
+  const cached = getCached(key);
+  if (cached) return cached;
+  if (!ADZONE) return [];
+
+  const r = await call("taobao.tbk.dg.material.optional.upgrade", {
+    q: String(query).slice(0, 60),
+    page_no: "1",
+    page_size: String(Math.min(Math.max(Number(pageSize) || 5, 1), 20)),
+    platform: "2",
+    adzone_id: ADZONE,
+  });
+  if (r.code) {
+    console.error(
+      `[tb] upgrade 失败：code=${r.code} ${r.sub_code || ""} ${String(r.sub_msg || r.msg || "").slice(0, 80)}`
+    );
+    return [];
+  }
+  const raw = Array.isArray(r.result_list?.map_data) ? r.result_list.map_data : [];
+  const items = raw.map(normalizeUpgradeItem).filter((x) => x.url && x.title);
+  setCache(key, items);
+  return items;
+}
+
+/** query → 最匹配的一件（exact=true 时要求标题高度相似） */
+async function searchUnionByQuery(query, { exact = true, pageSize = 5 } = {}) {
+  const items = await searchUnionItems(query, pageSize);
+  if (!items.length) return null;
+  if (!exact) return items[0];
+  const scored = items
+    .map((x) => ({ x, s: titleSimilarity(query, x.title) }))
+    .sort((a, b) => b.s - a.s);
+  return scored[0].s >= 0.6 ? scored[0].x : null;
+}
+
 /* ---------------- 错误翻译 ---------------- */
 
 function mapTbError(result) {
@@ -206,8 +330,11 @@ function mapTbError(result) {
 /* ---------------- 转链主流程 ---------------- */
 
 /**
- * 淘宝转链：分享文本/链接 → 淘口令（含官方标题）+ m.tb.cn 短链。
- * 返回 { ok, platform:"taobao", itemId, taokouling, shortLink, title, url }
+ * 淘宝转链主流程。两条路径：
+ *   1) 输入是带 e= 令牌的联盟链接（淘宝联盟 App 分享）→ 直接 tpwd.create
+ *   2) 普通分享（自带「商品名」）/ 关键词 → 官方 upgrade 物料搜索找回
+ *      带 e= 令牌的合法联盟链接 → tpwd.create，顺带拿到图/价/券
+ * 返回 { ok, platform:"taobao", itemId, taokouling, shortLink, title, url, ... }
  * 或 { ok:false, message }。
  */
 export async function convertTaobao({ input } = {}) {
@@ -220,39 +347,35 @@ export async function convertTaobao({ input } = {}) {
 
   let itemId = norm.itemId || "";
   let target = "";
+  let hit = null;
   if (norm.url) {
     const t = await resolveTaobaoTarget(norm.url);
     if (t?.unionUrl) target = t.unionUrl;
     else if (t?.itemId) itemId = t.itemId;
   }
-  if (!target) {
-    /*
-     * 没有可用的联盟链接（无 e= 令牌）。
-     * 曾试过「itemId + 本站 pid」拼券页链接：tpwd.create 会返回成功，
-     * 但那种链接不是合法联盟链接（spread.get 判 uland url invalid），
-     * 用户打开看到「粉丝福利购 / 宝贝不见了」——绝不能再走这条路。
-     *
-     * 官方 item.convert 是 code=11，所以普通链接改由大淘客兜底（见 api/dataoke.mjs）：
-     * 它的 get-privilege-link 返回的 couponClickUrl 本身就是带 e= 令牌的合法
-     * 联盟链接（官方文档响应示例可见），还顺带给出标题、主图、券和券后价。
-     * 未配置 DATAOKE 凭据时跳过，退回原来的如实提示，不影响线上现有行为。
-     */
-    if (dataokeConfigured()) {
-      const via = await convertViaDataoke({ input, itemId, titleHint: norm.title });
-      if (via.ok) return via;
-      console.warn("[tb] 大淘客兜底未成功，退回原提示：", via.message);
+
+  // 路径2：没有现成联盟链接，用官方物料搜索按商品名/关键词找回
+  const query = norm.title || norm.keyword || "";
+  if (!target && query) {
+    hit = await searchUnionByQuery(query, { exact: Boolean(norm.title) });
+    if (hit?.url) {
+      target = hit.url;
+      if (!itemId) itemId = hit.itemId || "";
     }
+  }
+
+  if (!target) {
     return {
       ok: false,
-      message: itemId
-        ? "这是普通商品链接，暂时转不了。请在淘宝联盟 App（或京粉）里点「分享」复制链接，再粘贴过来。"
-        : "没从这条链接里找到可用的淘宝联盟链接。请在淘宝联盟 App（或京粉）里点「分享」复制链接，再粘贴过来。",
+      message: query
+        ? "没在淘宝客物料库里搜到这件商品，换一件试试。"
+        : "这条链接里没找到可用的淘宝商品信息。可粘贴淘宝联盟 App 分享的链接，或直接输入商品名。",
     };
   }
 
   const tp = await call("taobao.tbk.tpwd.create", {
     url: target,
-    text: norm.title || "盛世普推荐",
+    text: norm.title || hit?.title || "盛世普推荐",
   });
   if (tp.code) {
     console.error(`[tb] tpwd.create 失败：code=${tp.code} ${tp.sub_code || ""} ${String(tp.sub_msg || tp.msg || "").slice(0, 80)}`);
@@ -275,17 +398,33 @@ export async function convertTaobao({ input } = {}) {
     itemId,
     taokouling: model,
     shortLink,
-    // 官方口令这条路拿不到券信息，标记为「未知」，前端不写「暂无优惠券」
-    couponKnown: false,
-    title: norm.title || apiTitle || "已生成淘宝推广口令",
+    // 走物料搜索时券信息是接口给的，能判定「有/没有」；
+    // 直接用站长分享的联盟链接时无法判断，前端整块不显示（不谎报）
+    couponKnown: Boolean(hit),
+    image: hit?.image || "",
+    shop: hit?.shop || "",
+    price: hit?.price ?? null,
+    originalPrice: hit?.originalPrice ?? null,
+    coupon: hit?.coupon || null,
+    title: hit?.title || norm.title || apiTitle || "已生成淘宝推广口令",
     url: shortLink || target,
   };
 }
 
-/** 淘宝关键词搜索：权限未生效前如实说明（避免读者误以为功能坏了）。 */
-export async function searchTaobao() {
+/** 淘宝关键词搜索：官方 upgrade 物料搜索，返回带合法联盟链接的商品列表。 */
+export async function searchTaobao(q, limit = 8) {
+  if (!taobaoConfigured()) {
+    return { ok: false, message: "淘宝查券功能还没配置好，暂时用不了。" };
+  }
+  const query = String(q || "").trim();
+  if (!query) return { ok: false, message: "先输入商品名。" };
+
+  const items = await searchUnionItems(query, Math.min(Math.max(limit, 1), 20));
+  if (!items.length) {
+    return { ok: false, message: "没搜到相关商品，换个词试试。" };
+  }
   return {
-    ok: false,
-    message: "淘宝的关键词搜索还没接通，请粘贴淘宝商品链接（App 里复制的那种就行）。",
+    ok: true,
+    items: items.slice(0, limit).map((x) => ({ ...x, go: x.url })),
   };
 }

@@ -342,10 +342,13 @@ async function handleApi(req, res, url) {
     if (limited(clientIp(req))) {
       return sendJson(res, 429, { ok: false, message: "请求太频繁了，过一分钟再试。" });
     }
-    // 淘宝平台没有接通关键词搜索：返回如实说明，绝不把京东的商品冒充淘宝结果
+    // 淘宝平台：走官方「物料搜索·升级版」，返回带合法联盟链接的商品
     if (url.searchParams.get("platform") === "taobao") {
-      const tb = await searchTaobao();
-      return sendJson(res, 400, tb, { "cache-control": "no-store" });
+      const tb = await searchTaobao(
+        url.searchParams.get("q") || "",
+        Math.min(Math.max(Number(url.searchParams.get("limit") || 8), 1), 20)
+      );
+      return sendJson(res, tb.ok ? 200 : 400, tb, { "cache-control": "no-store" });
     }
     const out = await searchProducts(url.searchParams.get("q") || "", {
       limit: Math.min(Math.max(Number(url.searchParams.get("limit") || 8), 1), 20),
