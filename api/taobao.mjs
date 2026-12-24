@@ -367,10 +367,8 @@ function mapTbError(result) {
 /* ---------------- 转链主流程 ---------------- */
 
 /**
- * 淘宝转链主流程。两条路径：
- *   1) 输入是带 e= 令牌的联盟链接（淘宝联盟 App 分享）→ 直接 tpwd.create
- *   2) 普通分享（自带「商品名」）/ 关键词 → 官方 upgrade 物料搜索找回
- *      带 e= 令牌的合法联盟链接 → tpwd.create，顺带拿到图/价/券
+ * 淘宝转链主流程。有商品名时优先走物料搜索，原因见下方注释；
+ * 只有链接（没名字）时才直接用链接解析出的联盟链接。
  * 返回 { ok, platform:"taobao", itemId, taokouling, shortLink, title, url, ... }
  * 或 { ok:false, message }。
  */
@@ -383,23 +381,34 @@ export async function convertTaobao({ input } = {}) {
   if (norm.error) return { ok: false, message: norm.error };
 
   let itemId = norm.itemId || "";
-  let target = "";
-  let hit = null;
+  let linkTarget = "";
   if (norm.url) {
     const t = await resolveTaobaoTarget(norm.url);
-    if (t?.unionUrl) target = t.unionUrl;
+    if (t?.unionUrl) linkTarget = t.unionUrl;
     else if (t?.itemId) itemId = t.itemId;
   }
 
-  // 路径2：没有现成联盟链接，用官方物料搜索按商品名/关键词找回
   const query = norm.title || norm.keyword || "";
-  if (!target && query) {
+  let target = "";
+  let hit = null;
+
+  /*
+   * 有商品名就先走物料搜索，不要一上来就用链接解析出的那条：
+   *   - 搜索返回的是带 e= 令牌的券页链接（实测口令落地正常）；
+   *     整串口令里的 m.tb.cn 解析出来的是 itemId 形式的链接，
+   *     tpwd.create 虽然也接受，但拿不到主图、价格和券，卡片信息不全。
+   *   - 搜索还顺带给出图/原价/券后价，读者一眼能确认是哪件商品。
+   * 搜不到（相似度不够或该商品没被收录）时退回链接本身，整串仍可用。
+   * 只有链接、没有名字时不发搜索请求，省配额。
+   */
+  if (query) {
     hit = await searchUnionByQuery(query, { exact: Boolean(norm.title) });
     if (hit?.url) {
       target = hit.url;
       if (!itemId) itemId = hit.itemId || "";
     }
   }
+  if (!target) target = linkTarget;
 
   if (!target) {
     return {
