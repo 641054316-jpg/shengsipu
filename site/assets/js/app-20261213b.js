@@ -1206,15 +1206,44 @@
   function taobaoCard(d) {
     var kouling = d.taokouling || "";
     var shortLink = d.shortLink || "";
+    // 跳转用 url（带 e= 令牌的合法联盟链接），没有才退回短链
+    var jumpUrl = d.url || shortLink || kouling;
     var sub = [];
     if (d.itemId) sub.push("编号 " + esc(d.itemId));
+    if (d.shop) sub.push(esc(d.shop));
+
+    var img = d.image
+      ? '<img class="feat__img" src="' + esc(d.image) + '" alt="" loading="lazy" referrerpolicy="no-referrer">'
+      : '<span class="feat__img feat__img--none"></span>';
+
+    // couponKnown=false 表示这条路径拿不到券信息，整块不显示（不谎报「暂无优惠券」）
+    var couponTag = "";
+    if (d.couponKnown) {
+      var c = d.coupon;
+      var txt = c && Number(c.discount) > 0
+        ? (Number(c.quota) > 0 ? "满" + yuan(c.quota) + "减" + yuan(c.discount) : "立减" + yuan(c.discount))
+        : (d.couponInfo || "暂无优惠券");
+      couponTag = '<span class="feat__coupon' +
+        (c && Number(c.discount) > 0 ? "" : " is-none") + '">' + esc(txt) + '</span>';
+    }
+
+    var priceTag = "";
+    if (d.price != null && isFinite(d.price)) {
+      priceTag = '<span class="feat__meta">' +
+        '<span class="feat__price">¥' + esc(yuan(d.price)) + '</span>' +
+        (d.originalPrice != null && d.originalPrice !== d.price
+          ? '<span class="feat__orig">¥' + esc(yuan(d.originalPrice)) + '</span>' : "") +
+        '</span>';
+    }
 
     return '<div class="feat-wrap">' +
-      '<a class="feat" href="' + esc(shortLink) + '"' +
+      '<a class="feat" href="' + esc(jumpUrl) + '"' +
           ' target="_blank" rel="noopener noreferrer nofollow">' +
-        '<span class="feat__img feat__img--none"></span>' +
+        img +
         '<span class="feat__body">' +
           '<span class="feat__title">' + esc(d.title || "已生成淘宝推广口令") + '</span>' +
+          priceTag +
+          couponTag +
           (kouling
             ? '<span class="feat__shop">口令 ' + esc(kouling.slice(0, 40)) + '…</span>'
             : "") +
@@ -1225,8 +1254,8 @@
         (kouling
           ? '<button class="feat__copy" type="button" data-copy="' + esc(kouling) + '">复制口令</button>'
           : "") +
-        (shortLink
-          ? '<button class="feat__copy" type="button" data-copy="' + esc(shortLink) + '">复制链接</button>'
+        (jumpUrl
+          ? '<button class="feat__copy" type="button" data-copy="' + esc(jumpUrl) + '">复制链接</button>'
           : "") +
       '</span>' +
     '</div>';

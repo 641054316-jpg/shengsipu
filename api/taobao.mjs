@@ -21,8 +21,10 @@
  *   用户打开显示「粉丝福利购 / 宝贝不见了」。
  *   验证教训：检查落地页时不能只看「含不含 pid」，必须确认页面能加载出商品
  *   （或直接看链接里有没有 e= 令牌）。
- *   普通分享（e.tb.cn）/ 商品直链 / 纯商品编号 都拿不到 e= 令牌——
- *   需要 item.convert（code=11 未授权）才能转链，所以那条路暂时不通，如实告知。
+ *   普通分享（e.tb.cn）/ 商品直链 / 纯商品编号 拿不到 e= 令牌，官方
+ *   item.convert 又是 code=11，所以这条路改由「大淘客」兜底（见 api/dataoke.mjs）：
+ *   解析出 goodsId → 高效转链，返回的 couponClickUrl 本身就是带 e= 令牌的
+ *   合法联盟链接。未配置 DATAOKE 凭据时退回原来的如实提示，不影响线上。
  *
  * 环境变量：
  *   TAOBAO_APP_KEY / TAOBAO_APP_SECRET  开放平台应用
@@ -32,6 +34,7 @@
  * ------------------------------------------------------------------
  */
 import crypto from "node:crypto";
+import { convertViaDataoke, dataokeConfigured } from "./dataoke.mjs";
 
 const ENDPOINT = "https://eco.taobao.com/router/rest";
 const TIMEOUT_MS = 12000;
@@ -227,8 +230,18 @@ export async function convertTaobao({ input } = {}) {
      * 没有可用的联盟链接（无 e= 令牌）。
      * 曾试过「itemId + 本站 pid」拼券页链接：tpwd.create 会返回成功，
      * 但那种链接不是合法联盟链接（spread.get 判 uland url invalid），
-     * 用户打开看到「粉丝福利购 / 宝贝不见了」。宁可如实说转不了，也不再生成。
+     * 用户打开看到「粉丝福利购 / 宝贝不见了」——绝不能再走这条路。
+     *
+     * 官方 item.convert 是 code=11，所以普通链接改由大淘客兜底（见 api/dataoke.mjs）：
+     * 它的 get-privilege-link 返回的 couponClickUrl 本身就是带 e= 令牌的合法
+     * 联盟链接（官方文档响应示例可见），还顺带给出标题、主图、券和券后价。
+     * 未配置 DATAOKE 凭据时跳过，退回原来的如实提示，不影响线上现有行为。
      */
+    if (dataokeConfigured()) {
+      const via = await convertViaDataoke({ input, itemId, titleHint: norm.title });
+      if (via.ok) return via;
+      console.warn("[tb] 大淘客兜底未成功，退回原提示：", via.message);
+    }
     return {
       ok: false,
       message: itemId
@@ -262,6 +275,8 @@ export async function convertTaobao({ input } = {}) {
     itemId,
     taokouling: model,
     shortLink,
+    // 官方口令这条路拿不到券信息，标记为「未知」，前端不写「暂无优惠券」
+    couponKnown: false,
     title: norm.title || apiTitle || "已生成淘宝推广口令",
     url: shortLink || target,
   };
