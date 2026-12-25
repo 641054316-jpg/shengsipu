@@ -146,8 +146,9 @@
     tag: null,
     tagsOpen: false,
     newsTab: "guide",
-    // 查商品优惠当前选中的平台。京东已调通，其余等逐个接通后再放开。
-    convPlatform: "jd",
+    // 查商品优惠默认选中的平台：淘宝（输入最宽，整串分享口令直接粘就能用）。
+    // 未接通的平台在 tab 上置灰，走不到这里。
+    convPlatform: "taobao",
     fav: readJSON(KEY_FAV, []),
     theme: localStorage.getItem(KEY_THEME) || "auto"
   };
@@ -1101,28 +1102,28 @@
       '</p>' +
     '</div>';
 
-    // 一、平台入口
+    // 一、查商品优惠：这是这个页面的主要用途，放在最前面。
+    //    先选平台（tab）；美团是活动列表，其余平台是转换框。
+    if (convOn) {
+      html += '<section class="section">' +
+        sectionHead("查商品优惠") +
+        convTabs() +
+        (state.convPlatform === "meituan"
+          ? meituanList()
+          : '<div class="conv">' +
+              '<label class="conv__label" for="convInput">' + esc(convInputLabel()) + '</label>' +
+              '<textarea class="conv__input" id="convInput" rows="3" ' +
+                'placeholder="' + esc(convPlaceholder()) + '"></textarea>' +
+              '<button class="conv__submit" type="button" data-action="convert">查优惠</button>' +
+              '<div class="conv__result" id="convResult" hidden></div>' +
+            '</div>') +
+      '</section>';
+    }
+
+    // 二、平台入口：放在查优惠之后，作为「直接去各平台领券」的次要入口
     html += '<section class="section">' +
       sectionHead("常逛的平台") +
       '<div class="tiles">' + platforms.map(platformTile).join("") + '</div>' +
-    '</section>';
-
-    // 转换器未开放时到此为止
-    if (!convOn) return html;
-
-    // 二、查商品优惠：先选平台（tab）。美团是活动列表，其余平台是转换框
-    html += '<section class="section">' +
-      sectionHead("查商品优惠") +
-      convTabs() +
-      (state.convPlatform === "meituan"
-        ? meituanList()
-        : '<div class="conv">' +
-            '<label class="conv__label" for="convInput">' + esc(convInputLabel()) + '</label>' +
-            '<textarea class="conv__input" id="convInput" rows="3" ' +
-              'placeholder="' + esc(convPlaceholder()) + '"></textarea>' +
-            '<button class="conv__submit" type="button" data-action="convert">查优惠</button>' +
-            '<div class="conv__result" id="convResult" hidden></div>' +
-          '</div>') +
     '</section>';
 
     return html;
@@ -1675,8 +1676,11 @@
     renderChips();
 
     var routeForTab = state.route;
-    if (routeForTab === "article" || routeForTab === "articles" || routeForTab === "series") {
-      routeForTab = "cats"; // 攻略内容归在「分类」语境下
+    // 底栏已隐藏「分类」「我的」，这两类语境下的页面统一高亮到「攻略」，
+    // 避免出现整条底栏都没有选中项的情况。
+    if (routeForTab === "article" || routeForTab === "articles" ||
+        routeForTab === "series" || routeForTab === "cats" || routeForTab === "me") {
+      routeForTab = "news";
     }
     Array.prototype.forEach.call(els.tabbar.querySelectorAll(".tab"), function (tab) {
       tab.classList.toggle("is-active", tab.dataset.tab === routeForTab);
