@@ -82,17 +82,15 @@ window.COUPON_PLATFORMS = {
   // 注意覆盖范围：只能查京东联盟开放的那批商品（约六百多款），
   // 不在范围内的商品会如实提示「不在可转链范围」。
   converterEnabled: true,
-  // 转换器支持的平台。ready=false 的在下拉里置灰，标注「即将支持」
+  // 转换器支持的平台。ready=false 的在下拉里置灰，标注「即将支持」。
+  // 顺序即页面 tab 顺序：美团第一（活动列表形态，读者点开即用）。
   converters: [
-    { id: "jd",     name: "京东",   ready: true },
-    // 淘宝：2026-12-24 先关闭。口令/短链接口能用，但只接受带 e= 令牌的
-    // 联盟链接（淘宝联盟 App 分享的 m.tb.cn）；读者从淘宝 App 复制的普通
-    // 分享链接（e.tb.cn）转不了（需要 item.convert 权限，目前 code=11）。
-    // 等那个权限通了再把 ready 改回 true，后端 api/taobao.mjs 已就绪。
-    { id: "taobao", name: "淘宝",   ready: true },
     // 美团：没有商品转换接口，形态是「活动列表」（banner 图 + 复制口令），
     // 数据在 data/meituan-activities.js，选中该 tab 时不显示输入框。
     { id: "meituan", name: "美团",  ready: true },
+    { id: "jd",     name: "京东",   ready: true },
+    // 淘宝：官方物料搜索已接通，整串分享口令直接粘（服务端自动取链接/商品名）。
+    { id: "taobao", name: "淘宝",   ready: true },
     { id: "pdd",    name: "拼多多", ready: false },
     { id: "vip",    name: "唯品会", ready: false }
   ]
