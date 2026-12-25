@@ -146,9 +146,9 @@
     tag: null,
     tagsOpen: false,
     newsTab: "guide",
-    // 查商品优惠默认选中的平台：淘宝（输入最宽，整串分享口令直接粘就能用）。
+    // 查商品优惠默认选中的平台：美团（tab 第一位，进页面直接看活动列表）。
     // 未接通的平台在 tab 上置灰，走不到这里。
-    convPlatform: "taobao",
+    convPlatform: "meituan",
     fav: readJSON(KEY_FAV, []),
     theme: localStorage.getItem(KEY_THEME) || "auto"
   };
